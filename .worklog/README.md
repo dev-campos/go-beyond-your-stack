@@ -46,7 +46,7 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 - **Choice** Explain each miss. After three misses, provide a walkthrough and a fourth question. If the learner misses the fourth offline, recommend focused reading and leave the session open. Online, offer targeted coaching.
 - **Why** The learner gets useful feedback in both modes without an in-app code runner.
 - **Agent role** The builder rejected self-confirmation and specified the retry and remediation sequence.
-- **Commits** `aeb6cf5`.
+- **Commits** `aeb6cf5`, `d521e20`.
 - **Looking back** Verified that a simulated provider outage preserves the written answer and allows local grading. Live tests confirmed that equivalent wording passes and feedback addresses the reasoning behind the answer.
 
 ### D4. Advise on prerequisites without locking lessons
@@ -135,7 +135,7 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 - **Why** Learners can explore a specific interest and resume it offline without expanding the required curriculum for everyone.
 - **Agent role** The builder asked for complete packets for custom skills online and a prefilled set offline.
 - **Commits** Pending.
-- **Looking back** Verify that a saved packet can be reopened and completed offline, and that failed generation preserves the typed topic.
+- **Looking back** Verified a live generated packet and used a simulated provider to test retained topics, saved packets, and offline completion after restart.
 
 ### D12. Map the Rust course onto the starter graph
 
@@ -167,5 +167,5 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 - **Choice** Put the toggle beside the tutor status and save the mode per profile. Allow completed lessons to be replayed. Show a loading state while the tutor is grading.
 - **Why** Switching modes keeps the learner on the same question and makes the offline experience easy to show.
 - **Agent role** The builder requested a small toggle for the demo. The agent kept automatic failure recovery available as well.
-- **Commits** Pending.
+- **Commits** `d521e20`.
 - **Looking back** Verified offline grading with zero provider calls and automatic fallback after an outage. Added a restart action for replaying questions after completion while retaining earned progress.

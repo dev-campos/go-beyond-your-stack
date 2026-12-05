@@ -22,7 +22,8 @@ pub fn reply(instructions: &str, context: Value) -> Option<String> {
         ]
     });
     if context.get("response_format").is_some() {
-        request["response_format"] = if url.starts_with("https://api.groq.com/")
+        request["response_format"] = if context["response_format"] != "lesson packet"
+            && url.starts_with("https://api.groq.com/")
             && matches!(model.as_str(), "openai/gpt-oss-20b" | "openai/gpt-oss-120b")
         {
             json!({
@@ -48,6 +49,8 @@ pub fn reply(instructions: &str, context: Value) -> Option<String> {
         .ok()?
         .into_json()
         .ok()?;
-    let reply = response["choices"][0]["message"]["content"].as_str()?.trim();
+    let reply = response["choices"][0]["message"]["content"]
+        .as_str()?
+        .trim();
     (!reply.is_empty()).then(|| reply.to_owned())
 }

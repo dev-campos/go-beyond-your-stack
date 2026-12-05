@@ -1,0 +1,16 @@
+[package]
+name = "learn-rust-todo"
+version = "0.1.0"
+edition = "2021"
+
+[features]
+api = ["dep:axum", "dep:serde", "dep:tokio"]
+
+[dependencies]
+axum = { version = "0.8", optional = true }
+serde = { version = "1", features = ["derive"], optional = true }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"], optional = true }
+
+[[example]]
+name = "todo_api"
+required-features = ["api"]

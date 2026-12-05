@@ -1,0 +1,35 @@
+# Learn Rust by building a to-do API
+
+Install Rust and Cargo with [Rustup](https://rustup.rs/). On Windows, the MSVC toolchain needs Visual Studio Build Tools with the Desktop development with C++ workload.
+
+From this directory, run:
+
+```text
+rustc --version
+cargo --version
+cargo run
+```
+
+The starter prints `Hello, Rust!`. Change the text in `src/main.rs` and run it again. You can work through the browser lessons without running the starter.
+
+## Build up to the API
+
+1. Define a `Task` struct with a `String` title. Create one in `main` and print its title.
+2. Pass a `String` to a function by value and observe what happens when you try to use the original afterward. Change the parameter to a reference and call it with `&title`.
+3. Write `validate_title` returning a `Result`, and check a normal title and a whitespace-only title.
+4. Add the optional API dependencies and try a GET handler returning an empty JSON array. Add a POST handler that validates a title, then connect both routes to one in-memory task list.
+
+The worked capstone in `examples/todo_api.rs` can help when you get stuck. Run it with:
+
+```text
+cargo run --example todo_api --features api
+```
+
+Open `http://127.0.0.1:3001/tasks` to see the initial empty list. From another PowerShell window:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:3001/tasks -Method Post -ContentType 'application/json' -Body '{"title":"Read a Rust lesson"}'
+Invoke-RestMethod http://127.0.0.1:3001/tasks
+```
+
+Repeat the POST with a whitespace-only title and look for HTTP 400. The list should still contain one task. Restarting the example clears its in-memory list.

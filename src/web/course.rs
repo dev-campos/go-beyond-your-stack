@@ -1,13 +1,40 @@
+#[path = "advanced.rs"]
+mod advanced;
+
 pub const OWNERSHIP: &str = "ownership";
 
-pub struct Material {
-    pub explanation: &'static str,
-    pub walkthrough: &'static str,
-    pub reading: &'static str,
-    pub questions: &'static [Question; 4],
+pub fn prepared(slug: &str) -> Option<(Lesson<'static>, Material<'static>)> {
+    Some(match slug {
+        "git" => (
+            Lesson { slug: "git", group: "Optional practice", title: "Git checkpoints", outcome: "Use Git to save small milestones during your Rust project.", minutes: 10 },
+            Material { explanation: "<p>Use <code>git status</code> to see what changed. <code>git add</code> selects the files for the next snapshot. <code>git commit</code> records those staged changes in history.</p>", walkthrough: "Read the command or request, then identify the result it produces.", reading: "https://git-scm.com/book/en/v2/Git-Basics-Recording-Changes-to-the-Repository", questions: &[
+                Question { code: "git status", prompt: "What does this command show?", options: ["Which files changed and what is staged.", "Only published branches.", "The source of your program."], correct: 0, explanation: "Status reports the working tree and staging area." },
+                Question { code: "git add src/main.rs", prompt: "What happens to this file?", options: ["It is uploaded to GitHub.", "Its current changes are staged.", "The file is deleted."], correct: 1, explanation: "Adding prepares changes for the next commit." },
+                Question { code: "git commit -m \"Add validation\"", prompt: "What is created?", options: ["A branch on GitHub.", "A Rust executable.", "A commit containing staged changes."], correct: 2, explanation: "Commit records staged content in local history." },
+                Question { code: "git log --oneline", prompt: "What does this command show?", options: ["A short view of commit history.", "The running Rust processes.", "Only staged lines."], correct: 0, explanation: "The command lists commits and short messages." },
+            ] },
+        ),
+        "postman" => (
+            Lesson { slug: "postman", group: "Optional practice", title: "Test an API with Postman", outcome: "Send requests and check HTTP responses.", minutes: 10 },
+            Material { explanation: "<p>Create a request with a method and URL. For a JSON POST, choose a JSON body and send a title. Check the status first, then the response body. Test an invalid request as well as a successful one.</p>", walkthrough: "Read the command or request, then identify the result it produces.", reading: "https://learning.postman.com/docs/sending-requests/requests/", questions: &[
+                Question { code: "GET http://127.0.0.1:3001/tasks", prompt: "What should you inspect after sending the request?", options: ["The status and JSON task list.", "The server's source files.", "The operating system log only."], correct: 0, explanation: "The response status and body show whether the request succeeded and what it returned." },
+                Question { code: "POST /tasks\nContent-Type: application/json", prompt: "What body can create a task?", options: ["No body.", "A JSON object with a title string.", "A raw Boolean."], correct: 1, explanation: "The API expects a JSON object with the title field." },
+                Question { code: "POST /tasks\n{\"title\":\" \"}", prompt: "What status should the validation test expect?", options: ["201 Created.", "301 Moved Permanently.", "400 Bad Request."], correct: 2, explanation: "A blank title is a client input error." },
+                Question { code: "POST valid task → 201\nGET /tasks → ?", prompt: "What confirms the feature works across both requests?", options: ["The GET body contains the task created by POST.", "The GET returns no JSON.", "The two requests use identical HTTP methods."], correct: 0, explanation: "Reading the created task verifies the shared state and both handlers." },
+            ] },
+        ),
+        _ => return None,
+    })
 }
 
-pub fn material(slug: &str) -> Option<Material> {
+pub struct Material<'a> {
+    pub explanation: &'a str,
+    pub walkthrough: &'a str,
+    pub reading: &'a str,
+    pub questions: &'a [Question<'a>; 4],
+}
+
+pub fn material(slug: &str) -> Option<Material<'static>> {
     Some(match slug {
         "setup" => Material {
             explanation: "<p>A Rust program is source code that the Rust compiler turns into an executable. Cargo is the project tool. It reads <code>Cargo.toml</code> for project information and, for a basic executable, builds the code in <code>src/main.rs</code>. <code>cargo run</code> builds the executable and then runs it.</p>
@@ -17,7 +44,7 @@ pub fn material(slug: &str) -> Option<Material> {
                 <dl><dt><code>fn main()</code></dt><dd><code>fn</code> declares a function, a named block of code. Rust starts this executable by calling the function named <code>main</code>. Empty parentheses mean it takes no arguments.</dd>
                 <dt><code>{ … }</code></dt><dd>The braces contain the function body, the instructions that run when the function is called.</dd>
                 <dt><code>println!(…);</code></dt><dd>Prints text followed by a newline, much like <code>console.log()</code>. The <code>!</code> tells you this is a macro. For now, you can read the line as ‘print this message.’ The semicolon ends the statement.</dd></dl>
-                <p>To try it on your machine, install Rust and Cargo, then run <code>cargo new hello-rust</code>, <code>cd hello-rust</code>, and <code>cargo run</code>. Replace the message in <code>src/main.rs</code> and run it again. You can also answer the questions here from the examples.</p>",
+                <p>To try it on your machine, <a href='https://rustup.rs/'>install Rust and Cargo</a>, open the repository's <code>learner</code> directory, and run <code>cargo run</code>. Replace the message in <code>src/main.rs</code> and run it again. You can also answer the questions here from the examples.</p>",
             walkthrough: "Find main first. Read its body from top to bottom. For each println! call, read the text between the quotes. Each call ends its output with a new line.",
             reading: "https://doc.rust-lang.org/book/ch01-02-hello-world.html",
             questions: &SETUP_QUESTIONS,
@@ -46,36 +73,83 @@ fn main() {
             reading: "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html",
             questions: &QUESTIONS,
         },
-        _ => return None,
+        _ => return advanced::material(slug),
     })
 }
 
-pub struct Lesson {
-    pub slug: &'static str,
+pub struct Lesson<'a> {
+    pub slug: &'a str,
     pub group: &'static str,
-    pub title: &'static str,
-    pub outcome: &'static str,
+    pub title: &'a str,
+    pub outcome: &'a str,
     pub minutes: u8,
-    pub prerequisite: Option<&'static str>,
 }
 
 pub const LESSONS: [Lesson; 8] = [
-    Lesson { slug: "setup", group: "Rust fundamentals", title: "Cargo and your first program", outcome: "Read and make sense of a minimal Rust program.", minutes: 10, prerequisite: None },
-    Lesson { slug: "bindings", group: "Rust fundamentals", title: "Bindings, functions, and structs", outcome: "Define a Task and call a function that uses it.", minutes: 15, prerequisite: Some("Cargo and your first program") },
-    Lesson { slug: OWNERSHIP, group: "Rust fundamentals", title: "Ownership and moves", outcome: "Predict what happens when you assign or pass a String.", minutes: 15, prerequisite: Some("Bindings, functions, and structs") },
-    Lesson { slug: "borrowing", group: "Rust fundamentals", title: "Borrowing and mutation", outcome: "Read or change a task without taking ownership.", minutes: 20, prerequisite: Some("Ownership and moves") },
-    Lesson { slug: "errors", group: "Rust fundamentals", title: "Option, Result, and tests", outcome: "Handle missing input and verify a validation rule.", minutes: 20, prerequisite: Some("Bindings, functions, and structs") },
-    Lesson { slug: "handler", group: "Build the API", title: "Your first HTTP handler", outcome: "Trace an HTTP request and return an empty JSON list.", minutes: 15, prerequisite: Some("Bindings, functions, and structs · REST API · JSON") },
-    Lesson { slug: "create", group: "Build the API", title: "Create a task", outcome: "Validate a title and return a success or client error.", minutes: 20, prerequisite: Some("Your first HTTP handler · Option, Result, and tests") },
-    Lesson { slug: "list", group: "Build the API", title: "List stored tasks", outcome: "Connect both handlers to shared in-memory state.", minutes: 20, prerequisite: Some("Create a task · Borrowing and mutation") },
+    Lesson {
+        slug: "setup",
+        group: "Rust fundamentals",
+        title: "Cargo and your first program",
+        outcome: "Read and make sense of a minimal Rust program.",
+        minutes: 10,
+    },
+    Lesson {
+        slug: "bindings",
+        group: "Rust fundamentals",
+        title: "Bindings, functions, and structs",
+        outcome: "Define a Task and call a function that uses it.",
+        minutes: 15,
+    },
+    Lesson {
+        slug: OWNERSHIP,
+        group: "Rust fundamentals",
+        title: "Ownership and moves",
+        outcome: "Predict what happens when you assign or pass a String.",
+        minutes: 15,
+    },
+    Lesson {
+        slug: "borrowing",
+        group: "Rust fundamentals",
+        title: "Borrowing and mutation",
+        outcome: "Read or change a task without taking ownership.",
+        minutes: 20,
+    },
+    Lesson {
+        slug: "errors",
+        group: "Rust fundamentals",
+        title: "Option, Result, and tests",
+        outcome: "Handle missing input and verify a validation rule.",
+        minutes: 20,
+    },
+    Lesson {
+        slug: "handler",
+        group: "Build the API",
+        title: "Your first HTTP handler",
+        outcome: "Trace an HTTP request and return an empty JSON list.",
+        minutes: 15,
+    },
+    Lesson {
+        slug: "create",
+        group: "Build the API",
+        title: "Create a task",
+        outcome: "Validate a title and return a success or client error.",
+        minutes: 20,
+    },
+    Lesson {
+        slug: "list",
+        group: "Build the API",
+        title: "List stored tasks",
+        outcome: "Connect both handlers to shared in-memory state.",
+        minutes: 20,
+    },
 ];
 
-pub struct Question {
-    pub code: &'static str,
-    pub prompt: &'static str,
-    pub options: [&'static str; 3],
+pub struct Question<'a> {
+    pub code: &'a str,
+    pub prompt: &'a str,
+    pub options: [&'a str; 3],
     pub correct: usize,
-    pub explanation: &'static str,
+    pub explanation: &'a str,
 }
 
 const SETUP_QUESTIONS: [Question; 4] = [

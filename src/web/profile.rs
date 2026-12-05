@@ -1,0 +1,350 @@
+use super::{escape, field, page, provider, redirect, tutor_button, tutor_online, Verdict};
+use super::{
+    graph::{Graph, OPTIONAL, TRANSFERABLE},
+    Result,
+};
+use rusqlite::{params, Connection, OptionalExtension};
+use serde_json::json;
+use std::collections::BTreeMap;
+use tiny_http::ResponseBox;
+
+#[derive(Default)]
+pub struct SkillState {
+    pub level: u8,
+    pub edit: i8,
+    pub placed: bool,
+    pub carry: bool,
+}
+
+pub fn init(db: &Connection) -> Result<()> {
+    db.execute_batch(
+        "CREATE TABLE IF NOT EXISTS learner_details (
+             profile_id INTEGER PRIMARY KEY REFERENCES profiles(id),
+             stack TEXT NOT NULL, experience TEXT NOT NULL
+         );
+         CREATE TABLE IF NOT EXISTS learner_skills (
+             profile_id INTEGER NOT NULL REFERENCES profiles(id),
+             skill INTEGER NOT NULL,
+             level INTEGER NOT NULL DEFAULT 0,
+             edit INTEGER NOT NULL DEFAULT 0,
+             placed INTEGER NOT NULL DEFAULT 0,
+             carry INTEGER NOT NULL DEFAULT 0,
+             PRIMARY KEY(profile_id, skill)
+         );",
+    )?;
+    Ok(())
+}
+
+pub fn skills(db: &Connection, id: i64) -> Result<BTreeMap<u32, SkillState>> {
+    let mut query = db.prepare(
+        "SELECT skill, level, edit, placed, carry FROM learner_skills WHERE profile_id=?1",
+    )?;
+    let rows = query.query_map([id], |row| {
+        Ok((
+            row.get(0)?,
+            SkillState {
+                level: row.get(1)?,
+                edit: row.get(2)?,
+                placed: row.get(3)?,
+                carry: row.get(4)?,
+            },
+        ))
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+pub fn home_stack(db: &Connection, id: i64) -> Result<Option<String>> {
+    Ok(db
+        .query_row(
+            "SELECT stack FROM learner_details WHERE profile_id=?1",
+            [id],
+            |row| row.get::<_, String>(0),
+        )
+        .optional()?
+        .filter(|stack| !stack.is_empty()))
+}
+
+pub fn save(db: &Connection, id: i64, form: &[(String, String)]) -> Result<ResponseBox> {
+    let stack: String = field(form, "stack").trim().chars().take(80).collect();
+    let experience: String = field(form, "experience").trim().chars().take(280).collect();
+    let tx = db.unchecked_transaction()?;
+    tx.execute(
+        "INSERT INTO learner_details VALUES (?1,?2,?3) ON CONFLICT(profile_id)
+                DO UPDATE SET stack=excluded.stack, experience=excluded.experience",
+        params![id, stack, experience],
+    )?;
+    for skill in TRANSFERABLE {
+        if let Ok(level @ 0..=2) = field(form, &format!("level-{skill}")).parse::<u8>() {
+            tx.execute(
+                "INSERT INTO learner_skills(profile_id,skill,level) VALUES (?1,?2,?3)
+                        ON CONFLICT(profile_id,skill) DO UPDATE SET level=excluded.level,
+                          carry=CASE WHEN excluded.level=2 THEN carry ELSE 0 END,
+                          placed=CASE WHEN excluded.level=2 THEN placed ELSE 0 END",
+                params![id, skill, level],
+            )?;
+        }
+    }
+    tx.commit()?;
+    Ok(redirect(&format!("/profiles/{id}/gaps")))
+}
+
+pub fn edit(db: &Connection, id: i64, form: &[(String, String)]) -> Result<ResponseBox> {
+    let graph = Graph::load()?;
+    if let Ok(skill) = field(form, "skill").parse::<u32>() {
+        let required = graph.required().contains(&skill);
+        let optional = OPTIONAL.contains(&skill);
+        let edit = match (field(form, "edit"), required, optional) {
+            ("remove", true, _) => Some(-1i8),
+            ("restore", true, _) | ("remove", _, true) => Some(0),
+            ("add", _, true) => Some(1),
+            _ => None,
+        };
+        if let Some(edit) = edit {
+            db.execute(
+                "INSERT INTO learner_skills(profile_id,skill,edit) VALUES (?1,?2,?3)
+                        ON CONFLICT(profile_id,skill) DO UPDATE SET edit=excluded.edit",
+                params![id, skill, edit],
+            )?;
+        }
+    }
+    Ok(redirect(&format!("/profiles/{id}/gaps")))
+}
+
+pub fn goal(id: i64) -> String {
+    format!("<a class='back' href='/profiles/{id}'>← Back to roadmap</a>")
+}
+
+pub fn gaps(db: &Connection, id: i64) -> Result<ResponseBox> {
+    let graph = Graph::load()?;
+    let states = skills(db, id)?;
+    let (stack, experience): (String, String) = db
+        .query_row(
+            "SELECT stack,experience FROM learner_details WHERE profile_id=?1",
+            [id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?
+        .unwrap_or_default();
+    let mut levels = String::new();
+    for skill in TRANSFERABLE {
+        let level = states.get(&skill).map_or(0, |state| state.level);
+        levels.push_str(&format!(
+            "<label for='level-{skill}'>{}</label><select id='level-{skill}' name='level-{skill}'>",
+            graph.name(skill)
+        ));
+        for (value, label) in ["New to it", "Some experience", "Can do it independently"]
+            .iter()
+            .enumerate()
+        {
+            let selected = if value == usize::from(level) {
+                " selected"
+            } else {
+                ""
+            };
+            levels.push_str(&format!(
+                "<option value='{value}'{selected}>{label}</option>"
+            ));
+        }
+        levels.push_str("</select>");
+    }
+    let mut gaps = String::new();
+    for skill in graph.required().into_iter().chain(OPTIONAL) {
+        let state = states.get(&skill);
+        let completed = match super::graph::lesson_slug(skill) {
+            Some(slug) => super::lesson_completed(db, id, slug)?,
+            None => false,
+        };
+        let optional = OPTIONAL.contains(&skill);
+        let edit = state.map_or(0, |state| state.edit);
+        let (status, action, action_label) =
+            match (optional, edit, completed, state.is_some_and(|s| s.carry)) {
+                (true, 1, _, _) => ("Added", "remove", "Remove"),
+                (true, _, _, _) => ("Optional", "add", "Add skill"),
+                (false, -1, _, _) => ("Skipped", "restore", "Restore skill"),
+                (_, _, true, _) => ("Completed", "remove", "Remove from path"),
+                (_, _, _, true) => ("Already known", "remove", "Remove from path"),
+                _ => ("Gap", "remove", "Remove from path"),
+            };
+        let reason = if optional {
+            "Extra practice for this project."
+        } else {
+            "Part of the prerequisite graph for the Rust to-do API."
+        };
+        let placement = if state.is_some_and(|s| s.level == 2) && TRANSFERABLE.contains(&skill) {
+            format!(" <a href='/profiles/{id}/placement/{skill}'>Check what I know</a>")
+        } else {
+            String::new()
+        };
+        gaps.push_str(&format!("<li class='gap-row'><div><strong>{}</strong> <span class='tag'>{status}</span>
+            <p>{reason}{placement}</p></div><form method='post' action='/profiles/{id}/gaps/edit'>
+            <input type='hidden' name='skill' value='{skill}'><input type='hidden' name='edit' value='{action}'>
+            <button class='mode-toggle'>{action_label}</button></form></li>", graph.name(skill)));
+    }
+    Ok(page(200, "Profile and gaps", format!("{}<section class='intro'><h1>Profile and gaps</h1>
+        <p>Your goal is to build a Rust to-do API.</p></section>
+        <section class='panel narrow'><h2>What you already know</h2><form method='post'>
+        <label for='stack'>Home stack</label><input id='stack' name='stack' maxlength='80' value='{}' placeholder='TypeScript and Node.js'>
+        <label for='experience'>Experience</label><textarea id='experience' name='experience' maxlength='280'>{}</textarea>
+        {levels}<button>Save profile</button></form></section>
+        <section class='panel'><h2>Skill gaps and additions</h2><ul class='gap-list'>{gaps}</ul></section>",
+        goal(id), escape(&stack), escape(&experience))))
+}
+
+const WEB_CHECKS: [[(&str, [&str; 3]); 3]; 3] = [
+    [
+        (
+            "Which part sends a request to an API?",
+            ["The client", "The response body", "The status code"],
+        ),
+        (
+            "What does an API contract describe?",
+            [
+                "The requests and responses callers can rely on",
+                "The exact server hardware",
+                "The client screen layout",
+            ],
+        ),
+        (
+            "What should a caller inspect to tell success from a request error?",
+            [
+                "The response status",
+                "The request body length",
+                "The server’s implementation language",
+            ],
+        ),
+    ],
+    [
+        ("Which method reads a task list?", ["GET", "POST", "DELETE"]),
+        (
+            "Which status means a task was successfully created?",
+            ["201", "404", "500"],
+        ),
+        (
+            "Which status fits a POST with a blank required title?",
+            ["400", "201", "204"],
+        ),
+    ],
+    [
+        (
+            "Which is a valid JSON object?",
+            [r#"{"title":"read"}"#, "{title:'read'}", "title=read"],
+        ),
+        (
+            "What JSON value represents an empty task list?",
+            ["[]", "{}", "null"],
+        ),
+        (
+            "What type is the value of done in {\"done\":false}?",
+            ["Boolean", "String", "Number"],
+        ),
+    ],
+];
+
+pub fn placement(
+    db: &Connection,
+    id: i64,
+    skill: u32,
+    form: Option<&[(String, String)]>,
+) -> Result<ResponseBox> {
+    let Some(index) = TRANSFERABLE.iter().position(|entry| *entry == skill) else {
+        return Ok(super::not_found());
+    };
+    let states = skills(db, id)?;
+    let Some(state) = states.get(&skill).filter(|state| state.level == 2) else {
+        return Ok(redirect(&format!("/profiles/{id}/gaps")));
+    };
+    let graph = Graph::load()?;
+    let online = tutor_online(db, id)?;
+    let mut feedback = String::new();
+    let mut saved_answers = Vec::new();
+    let mut passed = state.placed;
+    let mut use_online = online;
+    if let Some(form) = form {
+        if field(form, "confirm") == "yes" && state.placed {
+            db.execute(
+                "UPDATE learner_skills SET carry=1 WHERE profile_id=?1 AND skill=?2",
+                params![id, skill],
+            )?;
+            return Ok(redirect(&format!("/profiles/{id}")));
+        }
+        if field(form, "mode") == "written" && online {
+            let answers: Vec<_> = (0..3)
+                .map(|n| field(form, &format!("answer-{n}")).trim())
+                .collect();
+            if answers
+                .iter()
+                .all(|answer| !answer.is_empty() && answer.chars().count() <= 300)
+            {
+                saved_answers = answers.clone();
+                let verdict = provider::reply("Assess prior knowledge of the given topic. Each answer must be semantically correct. Accept equivalent wording. Return JSON with passed (boolean) and feedback (string). Give specific guidance on any mistake.", json!({
+                    "response_format": "placement verdict", "skill": graph.name(skill),
+                    "home_stack": home_stack(db, id)?,
+                    "questions": WEB_CHECKS[index].iter().zip(answers).map(|((prompt, options), answer)| json!({
+                        "question": prompt, "expected": options[0], "answer": answer,
+                    })).collect::<Vec<_>>()
+                })).and_then(|text| serde_json::from_str::<Verdict>(&text).ok());
+                if let Some(outcome) = verdict {
+                    passed = outcome.passed;
+                    feedback = outcome.feedback;
+                } else {
+                    use_online = false;
+                    feedback = "The tutor could not grade this check. Continue with the prepared questions below.".into();
+                }
+            }
+        } else if field(form, "mode") == "choices" {
+            passed = (0..3).all(|n| field(form, &format!("answer-{n}")) == "0");
+            feedback = if passed {
+                "You demonstrated the basics across all three questions.".into()
+            } else {
+                "Review this skill before carrying it over. You can try the check again.".into()
+            };
+        }
+        if passed {
+            db.execute(
+                "UPDATE learner_skills SET placed=1 WHERE profile_id=?1 AND skill=?2",
+                params![id, skill],
+            )?;
+        }
+    }
+    let mut content = format!("<a href='/profiles/{id}/gaps'>← Profile and gaps</a><section class='intro'><h1>Check what I know</h1><p>{}</p></section><section class='panel narrow'>", graph.name(skill));
+    if !feedback.is_empty() {
+        content.push_str(&format!("<p class='notice'>{}</p>", escape(&feedback)));
+    }
+    if state.carry {
+        content.push_str("<p>This skill is already marked as known on your roadmap.</p>");
+    } else if passed {
+        content.push_str("<p>You can carry this skill over to your roadmap.</p><form method='post'><button name='confirm' value='yes'>Confirm carryover</button></form>");
+    } else {
+        let (mode, busy) = if use_online {
+            ("written", " data-tutor-request")
+        } else {
+            ("choices", "")
+        };
+        content.push_str(&format!(
+            "<form method='post'{busy}><input type='hidden' name='mode' value='{mode}'>"
+        ));
+        for (n, (prompt, options)) in WEB_CHECKS[index].iter().enumerate() {
+            content.push_str(&format!("<fieldset><legend>{}</legend>", escape(prompt)));
+            if use_online {
+                content.push_str(&format!("<textarea name='answer-{n}' aria-label='Answer {}' maxlength='300' required></textarea>", n+1));
+            } else {
+                if let Some(answer) = saved_answers.get(n) {
+                    content.push_str(&format!("<p>Your written answer: {}</p>", escape(answer)));
+                }
+                for position in 0..3 {
+                    let choice = (position + n + 1) % 3;
+                    content.push_str(&format!("<label class='choice'><input type='radio' name='answer-{n}' value='{choice}' required>{}</label>", escape(options[choice])));
+                }
+            }
+            content.push_str("</fieldset>");
+        }
+        if use_online {
+            content.push_str(&tutor_button("Check my answers", ""));
+        } else {
+            content.push_str("<button>Check my answers</button>");
+        }
+        content.push_str("</form>");
+    }
+    content.push_str("</section>");
+    Ok(page(200, "Check what I know", content))
+}

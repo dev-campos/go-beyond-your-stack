@@ -1,4 +1,5 @@
 /target/
+/learner/target/
 /.roadmap.json
 /.roadmap.sqlite3*
 /SPEC.local.md

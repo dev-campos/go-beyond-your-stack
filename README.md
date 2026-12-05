@@ -75,13 +75,15 @@ Submit using the challenge page in the Proxify Hackathons app, **before Wed 9 De
 - Deadline: Wed 9 Dec, 09:00 CET.
 ## Run Rust Roadmap locally
 
-Rust Roadmap is a local browser app for learning the Rust skills used to build a to-do API. The browser prototype includes named profiles, the eight-session roadmap, and three interactive fundamentals lessons. Each lesson supports written tutor checks or offline multiple choice. Install Rust and Cargo, then run this command from the repository root.
+Rust Roadmap is a local browser app for learning Rust in short sessions. Set up a learner profile, edit the graph-derived skill gaps, and practice the eight lessons for a to-do API. Each lesson supports written tutor feedback or offline multiple choice. Install Rust and Cargo, then run this command from the repository root.
 
 ```text
 cargo run
 ```
 
 Open <http://127.0.0.1:3000>. The app creates `.roadmap.sqlite3` for local profiles and progress. Windows builds require a C compiler for the bundled SQLite library. Use the MSVC Rust toolchain with Visual Studio Build Tools and the Desktop development with C++ workload.
+
+Use **Profile and gaps** to record your home stack, skip or restore a skill, and check skills you may already know. Return to an unfinished question from the roadmap. You can complete the whole track in the browser, and the [standalone Cargo project](learner/README.md) lets you try the exercises locally.
 
 ### Exploratory CLI
 
@@ -97,4 +99,6 @@ cargo run --bin rust-roadmap -- practice 10002 "I think assignment copies the st
 
 Copy `.env.example` to `.env`, then set `LLM_API_KEY`, `LLM_MODEL`, and `LLM_CHAT_URL` for your provider. The tutor uses an OpenAI-compatible Chat Completions endpoint. You can also supply these settings as environment variables.
 
-The tutor sends the current skill, goal, exercise, and prediction to the configured endpoint. Keys and learner data stay out of Git through the ignore rules for `.env` and `.roadmap.json`. Without configuration, or when the request fails, Practice saves the prediction and presents a built-in self-check. Run the same Practice command without an answer to reopen the saved attempt.
+In the browser, the tutor receives the question, code, submitted answer, and home stack when available. The app stores profiles and progress locally. When the provider fails, the lesson preserves the written answer and switches to its prepared check. You can also switch modes manually in Practice.
+
+**Optional practice** can generate and preview a lesson from a Rust topic while the tutor is online. Saving the packet makes its examples and graded questions available offline. Prepared optional skills are also available from the gap editor.
