@@ -9,7 +9,7 @@ pub struct Skill {
 }
 
 pub const TRANSFERABLE: [u32; 3] = [221, 377, 256];
-pub const OPTIONAL: [u32; 2] = [233, 74];
+pub const OPTIONAL: [u32; 5] = [233, 74, 10010, 10011, 10012];
 pub const CURRICULUM: [(u32, &str); 8] = [
     (10001, "setup"),
     (10006, "bindings"),
@@ -83,6 +83,17 @@ pub fn lesson_skill(slug: &str) -> Option<u32> {
         .iter()
         .find(|(_, lesson)| *lesson == slug)
         .map(|(skill, _)| *skill)
+}
+
+pub fn optional_slug(id: u32) -> Option<&'static str> {
+    match id {
+        233 => Some("git"),
+        74 => Some("postman"),
+        10010 => Some("iterators"),
+        10011 => Some("patterns"),
+        10012 => Some("modules"),
+        _ => None,
+    }
 }
 
 #[cfg(test)]

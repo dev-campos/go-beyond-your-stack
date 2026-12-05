@@ -76,6 +76,7 @@ pub fn ask(
             "lesson": lesson.title,
             "learning_objective": lesson.outcome,
             "home_stack": profile::home_stack(db, id)?,
+            "session_minutes": super::pacing::current(db, id)?,
             "exercise": {"code": exercise.code, "prompt": exercise.prompt},
             "recent_exchanges": recent,
             "question": question
@@ -109,7 +110,7 @@ pub fn panel(db: &Connection, id: i64, slug: &str, step: usize) -> Result<String
     }
     if tutor_online(db, id)? {
         content.push_str(&format!("<form method='post' action='/profiles/{id}/lessons/{slug}/ask' data-tutor-request>
-            <input type='hidden' name='question' value='{step}'><label for='message'>Ask for another example, a hint, or a related topic.</label>
+            <input type='hidden' name='question' value='{step}'><label for='message'>Ask for an example, plan your time, or paste a compiler error.</label>
             <textarea id='message' name='message' rows='3' required maxlength='600'></textarea>{}</form>",
             tutor_button("Ask tutor", "")));
     } else {

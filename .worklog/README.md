@@ -123,7 +123,7 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 - **Choice** Author six to eight core sessions. The tutor can provide optional explanations, examples, and questions. Learners can save and reopen related topics in chat.
 - **Why** Learners can deepen their understanding while the core path stays short and usable offline.
 - **Agent role** The builder confirmed the short curriculum and added the requirement for deeper practice and new topics.
-- **Commits** Pending.
+- **Commits** `ab4afa4`.
 - **Looking back** Verified that asking a follow-up preserves the checkpoint and saved replies remain visible offline.
 
 ### D11. Offer custom skill packets alongside the core path
@@ -169,3 +169,25 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 - **Agent role** The builder requested a small toggle for the demo. The agent kept automatic failure recovery available as well.
 - **Commits** `d521e20`.
 - **Looking back** Verified offline grading with zero provider calls and automatic fallback after an outage. Added a restart action for replaying questions after completion while retaining earned progress.
+
+### D15. Pair practice with runnable examples and targeted references
+
+- **When** Browser iteration after the main path.
+- **Context** Learners need to try examples and understand compiler output even before installing Rust.
+- **Options considered** Embed a terminal, link to the official Rust Playground, or leave all hands-on work in the learner project.
+- **Choice** Open authored fundamentals in the Playground. Add contextual docs and prepared electives. Use the live tutor for personalized diagnostic help.
+- **Why** Learners can verify a prediction quickly. The full project can still be run locally.
+- **Agent role** The builder proposed docs, extra lessons, and browser execution. The agent compared established Rust learning tools and recommended a smaller first integration.
+- **Commits** See the `Decision: D15` trailer.
+- **Looking back** Verified all five snippets with the Rust compiler, including the intentional E0382 example, and completed each new elective with the tutor offline.
+
+### D16. Plan a session around available time
+
+- **When** Browser iteration after the main path.
+- **Context** Learners can have a short window before standup or time for a longer project session.
+- **Options considered** One fixed pace, separate versions of every lesson, or a budget applied to reusable lesson blocks.
+- **Choice** Offer 15, 30, 60, and 120 minutes. Generate a deterministic offline suggestion from lesson estimates and saved progress. Let the tutor adapt its guidance when the learner describes their time.
+- **Why** A time budget changes what to tackle next while preserving the same learning outcomes and checkpoints.
+- **Agent role** The builder proposed the time presets and a conversational online mode. The agent proposed reusing the existing lessons.
+- **Commits** See the `Decision: D16` trailer.
+- **Looking back** Checked all four budgets, persistence across app restarts, and profile isolation. A mock provider verified the follow-up request includes the selected time.

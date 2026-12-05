@@ -151,15 +151,17 @@ pub fn gaps(db: &Connection, id: i64) -> Result<ResponseBox> {
     let required = graph.required();
     for skill in required.iter().copied().chain(OPTIONAL) {
         let state = states.get(&skill);
-        let completed = match super::graph::lesson_slug(skill) {
-            Some(slug) => super::lesson_completed(db, id, slug)?,
-            None => false,
-        };
+        let completed =
+            match super::graph::lesson_slug(skill).or_else(|| super::graph::optional_slug(skill)) {
+                Some(slug) => super::lesson_completed(db, id, slug)?,
+                None => false,
+            };
         let optional = OPTIONAL.contains(&skill);
         let edit = state.map_or(0, |state| state.edit);
         let (status, action, action_label) =
             match (optional, edit, completed, state.is_some_and(|s| s.carry)) {
-                (true, 1, _, _) => ("Added", "remove", "Remove"),
+                (true, 1, true, _) => ("Completed", "remove", "Remove"),
+                (true, 1, false, _) => ("Added", "remove", "Remove"),
                 (true, _, _, _) => ("Optional", "add", "Add skill"),
                 (false, -1, _, _) => ("Skipped", "restore", "Restore skill"),
                 (_, _, true, _) => ("Completed", "remove", "Remove from path"),
@@ -194,7 +196,7 @@ pub fn gaps(db: &Connection, id: i64) -> Result<ResponseBox> {
         <label for='stack'>Home stack</label><input id='stack' name='stack' maxlength='80' value='{}' placeholder='TypeScript and Node.js'>
         <label for='experience'>Experience</label><textarea id='experience' name='experience' maxlength='280'>{}</textarea>
         {levels}<button>Save profile</button></form></section>
-        <section class='panel'><h2>Skill gaps and additions</h2><ul class='gap-list'>{gaps}</ul></section>",
+        <section class='panel' id='skill-gaps'><h2>Skill gaps and additions</h2><ul class='gap-list'>{gaps}</ul></section>",
         goal(id), escape(&stack), escape(&experience))))
 }
 

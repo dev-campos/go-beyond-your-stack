@@ -6,10 +6,14 @@ mod extra;
 mod follow_up;
 #[path = "../web/graph.rs"]
 mod graph;
+#[path = "../web/pacing.rs"]
+mod pacing;
 #[path = "../web/profile.rs"]
 mod profile;
 #[path = "../provider.rs"]
 mod provider;
+#[path = "../web/resources.rs"]
+mod resources;
 
 use course::{material, Lesson, Material, Question, LESSONS};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -83,6 +87,7 @@ fn main() -> Result<()> {
              FROM attempts;",
     )?;
     profile::init(&db)?;
+    pacing::init(&db)?;
     extra::init(&db)?;
     follow_up::init(&db)?;
     let server = Server::http(format!("127.0.0.1:{port}"))?;
@@ -192,6 +197,14 @@ fn route(db: &Connection, request: &mut Request) -> Result<ResponseBox> {
                     roadmap(db, id, &name)
                 }
                 (Method::Get, ["gaps"]) => profile::gaps(db, id),
+                (Method::Get, ["reference"]) => resources::index(id),
+                (Method::Post, ["session-budget"]) => {
+                    let form = read_form(request)?;
+                    if let Ok(minutes) = field(&form, "minutes").parse() {
+                        pacing::save(db, id, minutes)?;
+                    }
+                    Ok(redirect(&format!("/profiles/{id}#session-plan")))
+                }
                 (Method::Post, ["gaps"]) => profile::save(db, id, &read_form(request)?),
                 (Method::Post, ["gaps", "edit"]) => profile::edit(db, id, &read_form(request)?),
                 (Method::Get, ["optional"]) => extra::index(db, id, "", ""),
@@ -623,6 +636,29 @@ fn roadmap(db: &Connection, id: i64, name: &str) -> Result<ResponseBox> {
                 .iter()
                 .find(|(slug, answers, completed)| visible(slug) && !completed && answers.len() < 4)
         });
+    let budget = pacing::current(db, id)?;
+    let choices = progress
+        .iter()
+        .filter(|(slug, answers, completed)| visible(slug) && !completed && answers.len() < 4)
+        .filter_map(|(slug, _, _)| {
+            let lesson = LESSONS.iter().find(|lesson| lesson.slug == *slug)?;
+            let skill = graph::lesson_skill(slug)?;
+            Some(pacing::Candidate {
+                slug,
+                skill,
+                title: lesson.title,
+                minutes: u16::from(lesson.minutes),
+                prerequisites: graph.prerequisites(skill),
+            })
+        })
+        .collect::<Vec<_>>();
+    let session = pacing::plan(
+        id,
+        budget,
+        recommendation.map(|(slug, _, _)| *slug),
+        &choices,
+        available,
+    );
     let lead = if let Some((slug, answers, _)) = recommendation {
         let lesson = LESSONS
             .iter()
@@ -681,15 +717,19 @@ fn roadmap(db: &Connection, id: i64, name: &str) -> Result<ResponseBox> {
         {
             continue;
         }
-        let status = if optional {
-            "Added skill"
+        let optional_lesson = graph::optional_slug(skill);
+        let status = if let Some(slug) = optional_lesson {
+            if lesson_completed(db, id, slug)? {
+                "Completed"
+            } else {
+                "Added skill"
+            }
         } else if state.is_some_and(|s| s.carry) {
             "✓ Already known"
         } else {
             "Transferable gap"
         };
-        let link = if optional {
-            let slug = if skill == 233 { "git" } else { "postman" };
+        let link = if let Some(slug) = optional_lesson {
             format!("/profiles/{id}/lessons/{slug}")
         } else if state.is_some_and(|s| s.level == 2) {
             format!("/profiles/{id}/placement/{skill}")
@@ -704,10 +744,10 @@ fn roadmap(db: &Connection, id: i64, name: &str) -> Result<ResponseBox> {
     cards.push_str(&extra::cards(db, id)?);
     cards.push_str("</div></section>");
     Ok(page(200, "Your roadmap", format!(
-        "<div class='profile'><span>{}</span><a href='/profiles/{id}/gaps'>Profile and gaps</a><a href='/profiles/{id}/optional'>Optional practice</a><a href='/profiles'>Switch profile</a></div>
+        "<div class='profile'><span>{}</span><a href='/profiles/{id}/gaps'>Profile and gaps</a><a href='/profiles/{id}/reference'>Rust reference</a><a href='/profiles/{id}/optional'>Optional practice</a><a href='/profiles'>Switch profile</a></div>
          <section class='intro'><p class='eyebrow'>TypeScript / Node.js → Rust</p><h1>Build a Rust to-do API.</h1>
          <p>Learn the language in short sessions. Build the project locally whenever you’re ready.</p></section>
-         {lead}{cards}",
+         {lead}{session}{cards}",
         escape(name)
     )))
 }
@@ -752,6 +792,12 @@ fn practice(
         "<section class='panel narrow'><h2>How it works</h2>{}</section>",
         material.explanation
     ));
+    if let Some(url) = resources::playground(lesson.slug) {
+        content.push_str(&format!(
+            "<div class='lesson-actions narrow'><a class='button' href='{}' target='_blank' rel='noopener noreferrer'>Try in Rust Playground ↗</a>
+             <p>Opens the prepared example in a new tab. Your progress stays here.</p></div>", escape(&url)
+        ));
+    }
     let path = format!("/profiles/{id}/lessons/{}", lesson.slug);
     let previous = attempts(db, id, lesson.slug)?;
     let completed = previous.iter().any(|attempt| attempt.passed);
@@ -900,6 +946,7 @@ fn practice(
     content.push_str("</nav>");
     content.push_str("</section>");
     content.push_str(&follow_up::panel(db, id, lesson.slug, step)?);
+    content.push_str(&resources::panel(id, lesson.slug));
     Ok(page(200, lesson.title, content))
 }
 

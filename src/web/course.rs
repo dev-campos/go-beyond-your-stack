@@ -1,5 +1,7 @@
 #[path = "advanced.rs"]
 mod advanced;
+#[path = "electives.rs"]
+mod electives;
 
 pub const OWNERSHIP: &str = "ownership";
 
@@ -23,7 +25,7 @@ pub fn prepared(slug: &str) -> Option<(Lesson<'static>, Material<'static>)> {
                 Question { code: "POST valid task → 201\nGET /tasks → ?", prompt: "What confirms the feature works across both requests?", options: ["The GET body contains the task created by POST.", "The GET returns no JSON.", "The two requests use identical HTTP methods."], correct: 0, explanation: "Reading the created task verifies the shared state and both handlers." },
             ] },
         ),
-        _ => return None,
+        _ => return electives::prepared(slug),
     })
 }
 

@@ -60,6 +60,9 @@ pub fn index(db: &Connection, id: i64, topic: &str, feedback: &str) -> Result<Re
     let mut content = format!(
         "{}<section class='intro narrow'><h1>Optional practice</h1>
         <p>Explore a topic alongside the Rust to-do API path.</p></section>
+        <section class='panel narrow'><h2>Prepared lessons</h2>
+        <p>Add an offline lesson on iterators, enums, modules, Git, or Postman.</p>
+        <a href='/profiles/{id}/gaps#skill-gaps'>Browse prepared skills</a></section>
         <section class='panel narrow'><h2>Generate a lesson</h2>",
         profile::goal(id)
     );
@@ -71,7 +74,7 @@ pub fn index(db: &Connection, id: i64, topic: &str, feedback: &str) -> Result<Re
             <label for='topic'>Rust topic</label><input id='topic' name='topic' value='{}' maxlength='100' required>
             {}</form>", escape(topic), tutor_button("Generate lesson", "")));
     } else {
-        content.push_str(&format!("<p>Switch the tutor online from any lesson to generate a packet. <a href='/profiles/{id}/gaps'>Open the prepared catalog</a>.</p>"));
+        content.push_str("<p>Switch the tutor online from any lesson to generate a packet.</p>");
     }
     content.push_str("</section>");
     Ok(page(200, "Optional practice", content))
