@@ -24,7 +24,7 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 - **Choice** Use the graph for planning and give the tutor only the current exercise and relevant learner context.
 - **Why** Progress works offline. The tutor personalizes feedback on a real answer.
 - **Agent role** The builder redirected the agent from code review toward selective context loading and the Practice teaching loop.
-- **Commits** Pending.
+- **Commits** `aeb6cf5`.
 - **Looking back** The CLI prototype passed a simulated outage and returned live Groq feedback. Its opening sentence misread the learner's answer even though it explained the move correctly. Check feedback accuracy before using it to grade completion.
 
 ### D2. Design for resumable 20-minute sessions
@@ -35,7 +35,7 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 - **Choice** Teach one outcome at a time, open each lesson with a brief explanation, and resume at a saved checkpoint. Keep concept questions available while learners are away from their development machine or troubleshooting setup.
 - **Why** A learner can make progress in short blocks without replaying a lesson after a break.
 - **Agent role** The builder chose the 20-minute challenge prompt and kept the Practice sequence.
-- **Commits** Pending.
+- **Commits** `aeb6cf5`.
 - **Looking back** Time the first complete lesson with a Rust beginner.
 
 ### D3. Gate completion with online and offline feedback
@@ -46,8 +46,8 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 - **Choice** Explain each miss. After three misses, provide a walkthrough and a fourth question. If the learner misses the fourth offline, recommend focused reading and leave the session open. Online, offer targeted coaching.
 - **Why** The learner gets useful feedback in both modes without an in-app code runner.
 - **Agent role** The builder rejected self-confirmation and specified the retry and remediation sequence.
-- **Commits** Pending.
-- **Looking back** Verify interrupted requests preserve the checkpoint and consume no graded attempt.
+- **Commits** `aeb6cf5`.
+- **Looking back** Verified that a simulated provider outage preserves the written answer and allows local grading. Live tests confirmed that equivalent wording passes and feedback addresses the reasoning behind the answer.
 
 ### D4. Advise on prerequisites without locking lessons
 
@@ -57,7 +57,7 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 - **Choice** Keep lessons open, show unmet prerequisites, and preserve paused checkpoints.
 - **Why** Learners can use their time on another topic while they work through a difficult concept.
 - **Agent role** The builder corrected the initial sequence-based proposal and separated navigation from assessment.
-- **Commits** Pending.
+- **Commits** `aeb6cf5`.
 - **Looking back** Verify that learners can return to a paused prerequisite after trying a dependent lesson.
 
 ### D5. Show confirmed carryovers on the roadmap
@@ -79,7 +79,7 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 - **Choice** Use the browser as the only learning interface. Serve grouped roadmap cards from Rust and give placement and each lesson a dedicated page with the same conversation panel. Lead with the last unfinished session or the next recommended lesson.
 - **Why** The roadmap stays easy to scan, while the lesson has room for code and conversation.
 - **Agent role** The agent prototyped a CLI. The builder chose a visual layer, grouped cards, and dedicated pages.
-- **Commits** Pending.
+- **Commits** `aeb6cf5`.
 - **Looking back** Verify that refreshing either page restores the right conversation and checkpoint.
 
 ### D7. Practice in a standalone Cargo project
@@ -101,7 +101,7 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 - **Choice** Store multiple local profiles in SQLite. Learners enter a display name to start the default roadmap and select an existing profile to return. Keep curriculum in versioned files and defer authentication.
 - **Why** SQLite can save a graded attempt and its progress update together. A local profile picker supports multiple learners without a separate database server or account setup.
 - **Agent role** The builder raised Postgres, confirmed SQLite, then proposed multiple named local profiles for the prototype.
-- **Commits** Pending.
+- **Commits** `aeb6cf5`.
 - **Looking back** Verify that switching profiles keeps conversations and progress independent and that restarting restores the selected profile's checkpoint.
 
 ### D9. Ship one authored path in the browser
@@ -112,7 +112,7 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 - **Choice** Ship the to-do API path. Demonstrate path changes through gap edits and confirmed carryovers.
 - **Why** One complete path gives learners a usable project and leaves time to verify progress and tutor behavior end to end.
 - **Agent role** The builder prioritized a complete browser experience with SQLite and a working tutor and agreed to cut the second path.
-- **Commits** Pending.
+- **Commits** `aeb6cf5`.
 - **Looking back** Verify every core capability against the one path.
 
 ### D10. Let learners ask the tutor to go deeper
@@ -156,5 +156,16 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 - **Choice** Render the roadmap from Rust with a local HTTP server, support named profiles, and make ownership the first interactive lesson.
 - **Why** One working lesson lets the builder evaluate the UI and retry flow before writing the rest of the curriculum.
 - **Agent role** The builder asked to see the basic setup before iterating. The agent chose the initial styling and server-side forms.
-- **Commits** Pending.
+- **Commits** `aeb6cf5`.
 - **Looking back** The builder found ownership too advanced as an entry point and asked for feedback on the original question. The next slice starts with Cargo, functions, and `println!`, locks submitted answers for review, and validates live and offline grading in the browser.
+
+### D14. Let learners switch tutor modes in Practice
+
+- **When** Browser prototype iteration.
+- **Context** The learner should be able to demonstrate or use the offline experience on demand.
+- **Options considered** Show offline mode only after provider failure, or add a manual toggle.
+- **Choice** Put the toggle beside the tutor status and save the mode per profile. Allow completed lessons to be replayed. Show a loading state while the tutor is grading.
+- **Why** Switching modes keeps the learner on the same question and makes the offline experience easy to show.
+- **Agent role** The builder requested a small toggle for the demo. The agent kept automatic failure recovery available as well.
+- **Commits** Pending.
+- **Looking back** Verified offline grading with zero provider calls and automatic fallback after an outage. Added a restart action for replaying questions after completion while retaining earned progress.
