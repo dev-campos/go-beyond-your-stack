@@ -152,11 +152,13 @@ pub fn playground(slug: &str) -> Option<String> {
     Some(url.into())
 }
 
-pub fn panel(id: i64, slug: &str) -> String {
+pub fn panel(id: i64, slug: &str, reading: &str) -> String {
     let references = list(Some(slug));
-    if references.is_empty() {
-        return String::new();
-    }
+    let references = if references.is_empty() {
+        format!("<p><a href='{}' target='_blank' rel='noopener noreferrer'>Open the lesson reference</a></p>", super::escape(reading))
+    } else {
+        references
+    };
     format!("<section class='panel narrow'><h2>Read more</h2>{references}<a href='/profiles/{id}/reference'>Browse the Rust reference</a></section>")
 }
 

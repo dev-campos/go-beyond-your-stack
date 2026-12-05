@@ -77,6 +77,7 @@ pub fn ask(
             "learning_objective": lesson.outcome,
             "home_stack": profile::home_stack(db, id)?,
             "lesson_minutes": lesson.minutes,
+            "level": lesson.level,
             "exercise": {"code": exercise.code, "prompt": exercise.prompt},
             "recent_exchanges": recent,
             "question": question

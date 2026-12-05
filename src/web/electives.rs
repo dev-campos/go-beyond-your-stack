@@ -1,4 +1,4 @@
-use super::{Lesson, Material, Question};
+use super::{Lesson, Level, Material, Question};
 
 pub fn prepared(slug: &str) -> Option<(Lesson<'static>, Material<'static>)> {
     Some(match slug {
@@ -8,7 +8,7 @@ pub fn prepared(slug: &str) -> Option<(Lesson<'static>, Material<'static>)> {
                 group: "Optional practice",
                 title: "Iterators and closures",
                 outcome: "Transform task data with map, filter, and collect.",
-                minutes: 15,
+                level: Level::Basic,                minutes: 15,
             },
             Material {
                 explanation: "<p>An iterator visits items one at a time. A closure like <code>|n| n * 2</code> takes an argument between pipes and returns the expression after them. You can pass closures to methods like <code>map</code> to transform each item or <code>filter</code> to keep matching items.</p><p>Unlike JavaScript array methods, these Rust iterator adapters are lazy. <code>collect</code> drives the iterator and gathers its output. <code>into_iter</code> yields owned items. Use <code>iter</code> to borrow items from the original collection.</p>",
@@ -52,7 +52,7 @@ pub fn prepared(slug: &str) -> Option<(Lesson<'static>, Material<'static>)> {
                 group: "Optional practice",
                 title: "Enums and pattern matching",
                 outcome: "Represent task states and handle their data with match.",
-                minutes: 15,
+                level: Level::Basic,                minutes: 15,
             },
             Material {
                 explanation: "<p>An enum defines the alternatives a value can be. For example, <code>enum Status { Pending, Done(u32) }</code> has a <code>Pending</code> variant and a <code>Done</code> variant carrying a number. Think of a TypeScript discriminated union. Rust stores and identifies the variant for you.</p><p>Each <code>match</code> arm handles a pattern and can bind the data inside a variant. Rust checks that matches account for all possible values. Use <code>_</code> to catch remaining cases when they share the same outcome.</p>",
@@ -96,7 +96,7 @@ pub fn prepared(slug: &str) -> Option<(Lesson<'static>, Material<'static>)> {
                 group: "Optional practice",
                 title: "Modules and crates",
                 outcome: "Organize a small Rust crate and use public items across modules.",
-                minutes: 15,
+                level: Level::Basic,                minutes: 15,
             },
             Material {
                 explanation: "<p>A crate is a compilation unit. A Cargo package can contain crate roots such as <code>src/main.rs</code> for a binary and <code>src/lib.rs</code> for a library. Inside a crate, <code>mod</code> declares a module and <code>pub</code> lets callers outside the module access an item.</p><p>In a crate root, <code>mod tasks;</code> declares a module whose contents can live in <code>src/tasks.rs</code>. A path like <code>tasks::count()</code> calls a public function in that module, or <code>use crate::tasks::count;</code> brings the name into the current scope.</p>",

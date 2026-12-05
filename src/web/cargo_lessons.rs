@@ -1,4 +1,4 @@
-use super::{Lesson, Material, Question};
+use super::{Lesson, Level, Material, Question};
 
 pub fn prepared(slug: &str) -> Option<(Lesson<'static>, Material<'static>)> {
     Some(match slug {
@@ -8,7 +8,7 @@ pub fn prepared(slug: &str) -> Option<(Lesson<'static>, Material<'static>)> {
                 group: "Optional practice",
                 title: "Advanced Cargo: manifests and targets",
                 outcome: "Read a Cargo package and select which target to run.",
-                minutes: 30,
+                level: Level::Advanced,                minutes: 30,
             },
             Material {
                 explanation: r#"<p><code>Cargo.toml</code> is the package manifest. Its <code>[package]</code> section names the package and sets its version and Rust edition. <code>[dependencies]</code> declares the libraries the package needs. Cargo uses <code>Cargo.lock</code> to record the versions it resolved.</p>
@@ -60,7 +60,7 @@ pub fn prepared(slug: &str) -> Option<(Lesson<'static>, Material<'static>)> {
                 group: "Optional practice",
                 title: "Expert Cargo: workspaces and configuration",
                 outcome: "Run a selected package in a workspace and predict where Cargo writes its build output.",
-                minutes: 60,
+                level: Level::Expert,                minutes: 60,
             },
             Material {
                 explanation: r#"<p>A workspace groups packages under one root. Each member keeps its own <code>Cargo.toml</code>. The root manifest's <code>members</code> list declares which packages belong. They share a <code>Cargo.lock</code> and a build output directory.</p>

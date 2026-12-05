@@ -44,26 +44,56 @@ pub fn reply(instructions: &str, context: Value) -> Option<String> {
             json!({"type": "json_object"})
         };
     }
-    let response: Value = ureq::AgentBuilder::new()
+    let agent = ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(12))
         .redirects(0)
-        .build()
-        .post(&url)
-        .set("Authorization", &format!("Bearer {}", key.trim()))
-        .send_json(request)
-        .ok()?
-        .into_json()
-        .ok()?;
+        .build();
+    let request_builder = || {
+        agent
+            .post(&url)
+            .set("Authorization", &format!("Bearer {}", key.trim()))
+    };
+    let response = match request_builder().send_json(&request) {
+        Ok(response) => response,
+        Err(ureq::Error::Status(400, response))
+            if context["response_format"] == "lesson packet"
+                && request["response_format"]["type"] == "json_schema" =>
+        {
+            let body: Value = response.into_json().ok()?;
+            if body["error"]["code"] != "json_validate_failed" {
+                return None;
+            }
+            request.as_object_mut()?.remove("response_format");
+            request_builder()
+                .send_json(&request)
+                .inspect_err(log_failure)
+                .ok()?
+        }
+        Err(error) => {
+            log_failure(&error);
+            return None;
+        }
+    };
+    let response: Value = response.into_json().ok()?;
     let reply = response["choices"][0]["message"]["content"]
         .as_str()?
         .trim();
     (!reply.is_empty()).then(|| reply.to_owned())
 }
 
+fn log_failure(error: &ureq::Error) {
+    match error {
+        ureq::Error::Status(code, _) => eprintln!("Tutor request returned HTTP {code}"),
+        ureq::Error::Transport(transport) => {
+            eprintln!("Tutor connection failed ({:?})", transport.kind())
+        }
+    }
+}
+
 fn packet_schema() -> Value {
     json!({
         "type": "object",
-        "required": ["title", "objective", "explanation", "setup", "exercise", "questions"],
+        "required": ["title", "objective", "explanation", "setup", "exercise", "estimated_minutes", "questions"],
         "additionalProperties": false,
         "properties": {
             "title": {"type": "string"},
@@ -71,6 +101,7 @@ fn packet_schema() -> Value {
             "explanation": {"type": "string"},
             "setup": {"type": "string"},
             "exercise": {"type": "string"},
+            "estimated_minutes": {"type": "integer", "minimum": 1, "maximum": u16::MAX},
             "questions": {"type": "array", "minItems": 4, "maxItems": 4, "items": {
                 "type": "object",
                 "required": ["code", "prompt", "options", "correct", "explanation"],

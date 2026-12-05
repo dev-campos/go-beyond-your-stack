@@ -197,7 +197,7 @@ fn route(db: &Connection, request: &mut Request) -> Result<ResponseBox> {
                 (Method::Get, ["reference"]) => resources::index(id),
                 (Method::Post, ["gaps"]) => profile::save(db, id, &read_form(request)?),
                 (Method::Post, ["gaps", "edit"]) => profile::edit(db, id, &read_form(request)?),
-                (Method::Get, ["optional"]) => extra::index(db, id, "", ""),
+                (Method::Get, ["optional"]) => extra::index(db, id, "", course::Level::Basic, ""),
                 (Method::Post, ["optional"]) => extra::generate(db, id, &read_form(request)?),
                 (method @ (Method::Get | Method::Post), ["optional", packet]) => {
                     let Ok(packet) = packet.parse() else {
@@ -636,9 +636,9 @@ fn roadmap(db: &Connection, id: i64, name: &str) -> Result<ResponseBox> {
         } else {
             "Resume lesson"
         };
-        format!("<section class='resume'><div><p class='eyebrow'>Recommended · about {} min</p>
+        format!("<section class='resume'><div><p class='eyebrow'>Recommended · {} · about {} min</p>
                  <h2>{}</h2><p>{}</p></div><a class='button' href='/profiles/{id}/lessons/{slug}'>{action} →</a></section>",
-                lesson.minutes, lesson.title, lesson.outcome)
+                lesson.level.label(), lesson.minutes, lesson.title, lesson.outcome)
     } else {
         "<section class='resume'><div><h2>Fundamentals complete</h2><p>You can revisit your answers below.</p></div></section>".into()
     };
@@ -659,13 +659,14 @@ fn roadmap(db: &Connection, id: i64, name: &str) -> Result<ResponseBox> {
             };
             cards.push_str(&format!(
                 "<a class='card {}' href='/profiles/{id}/lessons/{}'><div class='card-meta'>
-                 <span>{state}</span><span>{} min</span></div><h3>{}</h3><p>{}</p></a>",
+                 <span>{state}</span><span>{} · {} min</span></div><h3>{}</h3><p>{}</p></a>",
                 if recommendation.is_some_and(|(slug, _, _)| *slug == lesson.slug) {
                     "active"
                 } else {
                     ""
                 },
                 lesson.slug,
+                lesson.level.label(),
                 lesson.minutes,
                 lesson.title,
                 lesson.outcome
@@ -676,15 +677,18 @@ fn roadmap(db: &Connection, id: i64, name: &str) -> Result<ResponseBox> {
     cards.push_str(
         "<section class='group'><h2>Transferable and optional skills</h2><div class='cards'>",
     );
-    for skill in graph::TRANSFERABLE.into_iter().chain(graph::OPTIONAL) {
+    for skill in graph::TRANSFERABLE
+        .into_iter()
+        .chain(graph::optional_skills())
+    {
         let state = states.get(&skill);
-        let optional = graph::OPTIONAL.contains(&skill);
+        let optional_lesson = graph::optional_slug(skill);
+        let optional = optional_lesson.is_some();
         if state.is_some_and(|state| state.edit == -1)
             || (optional && !state.is_some_and(|state| state.edit == 1))
         {
             continue;
         }
-        let optional_lesson = graph::optional_slug(skill);
         let status = if let Some(slug) = optional_lesson {
             if lesson_completed(db, id, slug)? {
                 "Completed"
@@ -705,7 +709,11 @@ fn roadmap(db: &Connection, id: i64, name: &str) -> Result<ResponseBox> {
         };
         let details = optional_lesson.and_then(course::prepared);
         let estimate = details.as_ref().map_or_else(String::new, |(lesson, _)| {
-            format!("<span>{} min</span>", lesson.minutes)
+            format!(
+                "<span>{} · {} min</span>",
+                lesson.level.label(),
+                lesson.minutes
+            )
         });
         cards.push_str(&format!(
             "<a class='card' href='{link}'><div class='card-meta'><span>{status}</span>{estimate}</div><h3>{}</h3></a>",
@@ -733,8 +741,8 @@ fn practice(
 ) -> Result<ResponseBox> {
     let mut content = format!(
         "<a class='back' href='/profiles/{id}'>← Back to roadmap</a>
-         <section class='intro narrow'><p class='eyebrow'>{} · about {} min</p><h1>{}</h1><p>{}</p></section>",
-        lesson.group, lesson.minutes, escape(lesson.title), escape(lesson.outcome)
+         <section class='intro narrow'><p class='eyebrow'>{} · {} · about {} min</p><h1>{}</h1><p>{}</p></section>",
+        lesson.group, lesson.level.label(), lesson.minutes, escape(lesson.title), escape(lesson.outcome)
     );
     let previous = attempts(db, id, lesson.slug)?;
     let completed = previous.iter().any(|attempt| attempt.passed);
@@ -864,7 +872,7 @@ fn practice(
                 "<p><strong>Lesson complete.</strong> You can review your submitted answers.</p>",
             );
         } else if step + 1 == material.questions.len() {
-            content.push_str(&format!("<p><strong>Try again tomorrow.</strong> Read the <a href='{}'>related Rust Book section</a> before returning.</p>", material.reading));
+            content.push_str(&format!("<p><strong>Try again tomorrow.</strong> Read the <a href='{}'>lesson reference</a> before returning.</p>", material.reading));
         }
     } else {
         if step == 3 {
@@ -919,10 +927,13 @@ fn practice(
     content.push_str("</nav>");
     content.push_str("</section>");
     content.push_str(&follow_up::panel(db, id, lesson.slug, step)?);
-    if lesson.slug == "setup" {
-        content.push_str(&format!("<p class='narrow'><a href='/profiles/{id}/optional'>Continue with advanced Cargo practice</a></p>"));
+    if let Some((subject, slugs)) = course::depth::TRACKS
+        .iter()
+        .find(|(_, slugs)| slugs.contains(&lesson.slug) && slugs.len() == 3)
+    {
+        content.push_str(&format!("<p class='narrow'><a href='/profiles/{id}/optional#subject-{}'>Explore more lessons on {subject}</a></p>", slugs[0]));
     }
-    content.push_str(&resources::panel(id, lesson.slug));
+    content.push_str(&resources::panel(id, lesson.slug, material.reading));
     Ok(page(200, lesson.title, content))
 }
 

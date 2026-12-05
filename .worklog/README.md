@@ -191,3 +191,9 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 - **Agent role** The builder chose distinct levels to keep prerequisites and progress clear. The agent authored the electives and added them to the skill graph.
 - **Commits** See the `Decision: D16` trailer.
 - **Looking back** Lesson estimates are visible on the cards. The tutor can pace its guidance using the time given in chat.
+
+### D17. Offer independent levels across the course
+
+- **Choice** Give each core subject a Basic lesson and two prepared electives with separate checkpoints. For generated electives, the learner chooses the level and the tutor estimates duration from the content.
+- **Why** Level describes the assumed knowledge and the depth of practice. The estimate describes the work and can overlap across levels.
+- **Commits** See the `Decision: D17` trailer.

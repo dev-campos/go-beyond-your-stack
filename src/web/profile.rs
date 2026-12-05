@@ -1,6 +1,6 @@
 use super::{escape, field, page, provider, redirect, tutor_button, tutor_online, Verdict};
 use super::{
-    graph::{Graph, OPTIONAL, TRANSFERABLE},
+    graph::{optional_skills, optional_slug, Graph, TRANSFERABLE},
     Result,
 };
 use rusqlite::{params, Connection, OptionalExtension};
@@ -92,7 +92,7 @@ pub fn edit(db: &Connection, id: i64, form: &[(String, String)]) -> Result<Respo
     let graph = Graph::load()?;
     if let Ok(skill) = field(form, "skill").parse::<u32>() {
         let required = graph.required().contains(&skill);
-        let optional = OPTIONAL.contains(&skill);
+        let optional = optional_slug(skill).is_some();
         let edit = match (field(form, "edit"), required, optional) {
             ("remove", true, _) => Some(-1i8),
             ("restore", true, _) | ("remove", _, true) => Some(0),
@@ -149,14 +149,14 @@ pub fn gaps(db: &Connection, id: i64) -> Result<ResponseBox> {
     }
     let mut gaps = String::new();
     let required = graph.required();
-    for skill in required.iter().copied().chain(OPTIONAL) {
+    for skill in required.iter().copied().chain(optional_skills()) {
         let state = states.get(&skill);
         let completed =
             match super::graph::lesson_slug(skill).or_else(|| super::graph::optional_slug(skill)) {
                 Some(slug) => super::lesson_completed(db, id, slug)?,
                 None => false,
             };
-        let optional = OPTIONAL.contains(&skill);
+        let optional = optional_slug(skill).is_some();
         let edit = state.map_or(0, |state| state.edit);
         let (status, action, action_label) =
             match (optional, edit, completed, state.is_some_and(|s| s.carry)) {

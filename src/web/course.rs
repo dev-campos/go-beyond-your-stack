@@ -2,6 +2,8 @@
 mod advanced;
 #[path = "cargo_lessons.rs"]
 mod cargo_lessons;
+#[path = "depth.rs"]
+pub mod depth;
 #[path = "electives.rs"]
 mod electives;
 
@@ -10,7 +12,7 @@ pub const OWNERSHIP: &str = "ownership";
 pub fn prepared(slug: &str) -> Option<(Lesson<'static>, Material<'static>)> {
     Some(match slug {
         "git" => (
-            Lesson { slug: "git", group: "Optional practice", title: "Git checkpoints", outcome: "Use Git to save small milestones during your Rust project.", minutes: 10 },
+            Lesson { slug: "git", group: "Optional practice", title: "Git checkpoints", outcome: "Use Git to save small milestones during your Rust project.", level: Level::Basic, minutes: 10 },
             Material { explanation: "<p>Use <code>git status</code> to see what changed. <code>git add</code> selects the files for the next snapshot. <code>git commit</code> records those staged changes in history.</p>", walkthrough: "Read the command or request, then identify the result it produces.", reading: "https://git-scm.com/book/en/v2/Git-Basics-Recording-Changes-to-the-Repository", questions: &[
                 Question { code: "git status", prompt: "What does this command show?", options: ["Which files changed and what is staged.", "Only published branches.", "The source of your program."], correct: 0, explanation: "Status reports the working tree and staging area." },
                 Question { code: "git add src/main.rs", prompt: "What happens to this file?", options: ["It is uploaded to GitHub.", "Its current changes are staged.", "The file is deleted."], correct: 1, explanation: "Adding prepares changes for the next commit." },
@@ -19,7 +21,7 @@ pub fn prepared(slug: &str) -> Option<(Lesson<'static>, Material<'static>)> {
             ] },
         ),
         "postman" => (
-            Lesson { slug: "postman", group: "Optional practice", title: "Test an API with Postman", outcome: "Send requests and check HTTP responses.", minutes: 10 },
+            Lesson { slug: "postman", group: "Optional practice", title: "Test an API with Postman", outcome: "Send requests and check HTTP responses.", level: Level::Basic, minutes: 10 },
             Material { explanation: "<p>Create a request with a method and URL. For a JSON POST, choose a JSON body and send a title. Check the status first, then the response body. Test an invalid request as well as a successful one.</p>", walkthrough: "Read the command or request, then identify the result it produces.", reading: "https://learning.postman.com/docs/sending-requests/requests/", questions: &[
                 Question { code: "GET http://127.0.0.1:3001/tasks", prompt: "What should you inspect after sending the request?", options: ["The status and JSON task list.", "The server's source files.", "The operating system log only."], correct: 0, explanation: "The response status and body show whether the request succeeded and what it returned." },
                 Question { code: "POST /tasks\nContent-Type: application/json", prompt: "What body can create a task?", options: ["No body.", "A JSON object with a title string.", "A raw Boolean."], correct: 1, explanation: "The API expects a JSON object with the title field." },
@@ -27,7 +29,7 @@ pub fn prepared(slug: &str) -> Option<(Lesson<'static>, Material<'static>)> {
                 Question { code: "POST valid task → 201\nGET /tasks → ?", prompt: "What confirms the feature works across both requests?", options: ["The GET body contains the task created by POST.", "The GET returns no JSON.", "The two requests use identical HTTP methods."], correct: 0, explanation: "Reading the created task verifies the shared state and both handlers." },
             ] },
         ),
-        _ => return cargo_lessons::prepared(slug).or_else(|| electives::prepared(slug)),
+        _ => return cargo_lessons::prepared(slug).or_else(|| electives::prepared(slug)).or_else(|| depth::prepared(slug)),
     })
 }
 
@@ -81,12 +83,42 @@ fn main() {
     })
 }
 
+#[derive(Clone, Copy, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Level {
+    #[default]
+    Basic,
+    Advanced,
+    Expert,
+}
+
+impl Level {
+    pub const ALL: [Self; 3] = [Self::Basic, Self::Advanced, Self::Expert];
+
+    pub fn value(self) -> &'static str {
+        match self {
+            Self::Basic => "basic",
+            Self::Advanced => "advanced",
+            Self::Expert => "expert",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Basic => "Basic",
+            Self::Advanced => "Advanced",
+            Self::Expert => "Expert",
+        }
+    }
+}
+
 pub struct Lesson<'a> {
     pub slug: &'a str,
     pub group: &'static str,
     pub title: &'a str,
     pub outcome: &'a str,
-    pub minutes: u8,
+    pub level: Level,
+    pub minutes: u16,
 }
 
 pub const LESSONS: [Lesson; 8] = [
@@ -95,6 +127,7 @@ pub const LESSONS: [Lesson; 8] = [
         group: "Rust fundamentals",
         title: "Cargo and your first program",
         outcome: "Read and make sense of a minimal Rust program.",
+        level: Level::Basic,
         minutes: 15,
     },
     Lesson {
@@ -102,6 +135,7 @@ pub const LESSONS: [Lesson; 8] = [
         group: "Rust fundamentals",
         title: "Bindings, functions, and structs",
         outcome: "Define a Task and call a function that uses it.",
+        level: Level::Basic,
         minutes: 15,
     },
     Lesson {
@@ -109,6 +143,7 @@ pub const LESSONS: [Lesson; 8] = [
         group: "Rust fundamentals",
         title: "Ownership and moves",
         outcome: "Predict what happens when you assign or pass a String.",
+        level: Level::Basic,
         minutes: 15,
     },
     Lesson {
@@ -116,6 +151,7 @@ pub const LESSONS: [Lesson; 8] = [
         group: "Rust fundamentals",
         title: "Borrowing and mutation",
         outcome: "Read or change a task without taking ownership.",
+        level: Level::Basic,
         minutes: 20,
     },
     Lesson {
@@ -123,6 +159,7 @@ pub const LESSONS: [Lesson; 8] = [
         group: "Rust fundamentals",
         title: "Option, Result, and tests",
         outcome: "Handle missing input and verify a validation rule.",
+        level: Level::Basic,
         minutes: 20,
     },
     Lesson {
@@ -130,6 +167,7 @@ pub const LESSONS: [Lesson; 8] = [
         group: "Build the API",
         title: "Your first HTTP handler",
         outcome: "Trace an HTTP request and return an empty JSON list.",
+        level: Level::Basic,
         minutes: 15,
     },
     Lesson {
@@ -137,6 +175,7 @@ pub const LESSONS: [Lesson; 8] = [
         group: "Build the API",
         title: "Create a task",
         outcome: "Validate a title and return a success or client error.",
+        level: Level::Basic,
         minutes: 20,
     },
     Lesson {
@@ -144,6 +183,7 @@ pub const LESSONS: [Lesson; 8] = [
         group: "Build the API",
         title: "List stored tasks",
         outcome: "Connect both handlers to shared in-memory state.",
+        level: Level::Basic,
         minutes: 20,
     },
 ];

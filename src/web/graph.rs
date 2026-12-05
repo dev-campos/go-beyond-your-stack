@@ -9,7 +9,25 @@ pub struct Skill {
 }
 
 pub const TRANSFERABLE: [u32; 3] = [221, 377, 256];
-pub const OPTIONAL: [u32; 7] = [233, 74, 10010, 10011, 10012, 10013, 10014];
+const OPTIONAL: [(u32, &str); 7] = [
+    (233, "git"),
+    (74, "postman"),
+    (10010, "iterators"),
+    (10011, "patterns"),
+    (10012, "modules"),
+    (10013, "cargo-targets"),
+    (10014, "cargo-workspaces"),
+];
+
+fn optional_lessons() -> impl Iterator<Item = (u32, &'static str)> {
+    OPTIONAL
+        .into_iter()
+        .chain(super::course::depth::SKILLS.iter().copied())
+}
+
+pub fn optional_skills() -> impl Iterator<Item = u32> {
+    optional_lessons().map(|(id, _)| id)
+}
 pub const CURRICULUM: [(u32, &str); 8] = [
     (10001, "setup"),
     (10006, "bindings"),
@@ -84,28 +102,39 @@ pub fn lesson_skill(slug: &str) -> Option<u32> {
         .find(|(_, lesson)| *lesson == slug)
         .map(|(skill, _)| *skill)
         .or_else(|| {
-            OPTIONAL
-                .into_iter()
-                .find(|skill| optional_slug(*skill) == Some(slug))
+            optional_lessons()
+                .find(|(_, lesson)| *lesson == slug)
+                .map(|(id, _)| id)
         })
 }
 
 pub fn optional_slug(id: u32) -> Option<&'static str> {
-    match id {
-        233 => Some("git"),
-        74 => Some("postman"),
-        10010 => Some("iterators"),
-        10011 => Some("patterns"),
-        10012 => Some("modules"),
-        10013 => Some("cargo-targets"),
-        10014 => Some("cargo-workspaces"),
-        _ => None,
-    }
+    optional_lessons()
+        .find(|(skill, _)| *skill == id)
+        .map(|(_, slug)| slug)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn catalog_tracks_use_distinct_graph_skills_and_advisory_prerequisites() {
+        let graph = Graph::load().unwrap();
+        for (_, lessons) in super::super::course::depth::TRACKS.iter().take(8) {
+            let [basic, advanced, expert] = lessons else {
+                panic!("a core subject requires three lessons");
+            };
+            let basic_id = lesson_skill(basic).unwrap();
+            let advanced_id = lesson_skill(advanced).unwrap();
+            let expert_id = lesson_skill(expert).unwrap();
+            assert_eq!(graph.prerequisites(advanced_id), [basic_id]);
+            assert_eq!(graph.prerequisites(expert_id), [advanced_id]);
+            assert!(!graph.required().contains(&expert_id));
+            assert_eq!(optional_slug(advanced_id), Some(*advanced));
+            assert_eq!(optional_slug(expert_id), Some(*expert));
+        }
+    }
 
     #[test]
     fn api_goal_reaches_the_curriculum_and_transferable_skills() {

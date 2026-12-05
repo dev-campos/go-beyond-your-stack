@@ -12,5 +12,19 @@
   {"id": 10011, "name": "Enums and pattern matching", "parent_id": 10006},
   {"id": 10012, "name": "Modules and crates", "parent_id": 10001},
   {"id": 10013, "name": "Advanced Cargo: manifests and targets", "parent_id": 10001},
-  {"id": 10014, "name": "Expert Cargo: workspaces and configuration", "parent_id": 10013}
+  {"id": 10014, "name": "Expert Cargo: workspaces and configuration", "parent_id": 10013},
+  {"id": 10015, "name": "Task constructors and methods", "parent_id": 10006},
+  {"id": 10016, "name": "Enforce task invariants", "parent_id": 10015},
+  {"id": 10017, "name": "Design ownership boundaries", "parent_id": 10002},
+  {"id": 10018, "name": "Recover ownership after rejection", "parent_id": 10017},
+  {"id": 10019, "name": "Borrow disjoint slices", "parent_id": 10007},
+  {"id": 10020, "name": "Tie a returned borrow to its source", "parent_id": 10019},
+  {"id": 10021, "name": "Preserve validation error context", "parent_id": 10003},
+  {"id": 10022, "name": "Design typed error boundaries", "parent_id": 10021},
+  {"id": 10023, "name": "Choose Axum request extractors", "parent_id": 10005},
+  {"id": 10024, "name": "Keep HTTP response contracts consistent", "parent_id": 10023},
+  {"id": 10025, "name": "Separate validation from persistence", "parent_id": 10008},
+  {"id": 10026, "name": "Make task creation safe to retry", "parent_id": 10025},
+  {"id": 10027, "name": "Filter task lists predictably", "parent_id": 10009},
+  {"id": 10028, "name": "Paginate task lists with a stable cursor", "parent_id": 10027}
 ]
