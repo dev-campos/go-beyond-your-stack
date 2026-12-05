@@ -2,6 +2,8 @@
 mod course;
 #[path = "../web/extra.rs"]
 mod extra;
+#[path = "../web/follow_up.rs"]
+mod follow_up;
 #[path = "../web/graph.rs"]
 mod graph;
 #[path = "../web/profile.rs"]
@@ -82,6 +84,7 @@ fn main() -> Result<()> {
     )?;
     profile::init(&db)?;
     extra::init(&db)?;
+    follow_up::init(&db)?;
     let server = Server::http(format!("127.0.0.1:{port}"))?;
     println!("Rust Roadmap is running at http://{}", server.server_addr());
     for mut request in server.incoming_requests() {
@@ -104,6 +107,25 @@ fn main() -> Result<()> {
 }
 
 fn route(db: &Connection, request: &mut Request) -> Result<ResponseBox> {
+    let request_header = |name| {
+        request
+            .headers()
+            .iter()
+            .find(|header| header.field.equiv(name))
+            .map(|header| header.value.as_str())
+    };
+    let host = request_header("Host").unwrap_or_default();
+    let host_name = host.split_once(':').map_or(host, |(name, _)| name);
+    let cross_origin = request.method() == &Method::Post
+        && (request_header("Sec-Fetch-Site") == Some("cross-site")
+            || request_header("Origin").is_some_and(|origin| origin != format!("http://{host}")));
+    if !matches!(host_name, "127.0.0.1" | "localhost") || cross_origin {
+        return Ok(page(
+            403,
+            "Local request required",
+            "<h1>Open Rust Roadmap from localhost</h1>".into(),
+        ));
+    }
     let (path, query) = request.url().split_once('?').unwrap_or((request.url(), ""));
     let path = path.to_owned();
     let question = url::form_urlencoded::parse(query.as_bytes()).find_map(|(key, value)| {
@@ -250,6 +272,11 @@ fn route(db: &Connection, request: &mut Request) -> Result<ResponseBox> {
                 (Method::Post, ["lessons", slug, "recheck"]) => {
                     with_lesson(db, id, slug, |_, material| {
                         recheck_answer(db, id, slug, &material, request)
+                    })
+                }
+                (Method::Post, ["lessons", slug, "ask"]) => {
+                    with_lesson(db, id, slug, |lesson, material| {
+                        follow_up::ask(db, id, lesson, &material, &read_form(request)?)
                     })
                 }
                 _ => Ok(not_found()),
@@ -872,6 +899,7 @@ fn practice(
     }
     content.push_str("</nav>");
     content.push_str("</section>");
+    content.push_str(&follow_up::panel(db, id, lesson.slug, step)?);
     Ok(page(200, lesson.title, content))
 }
 

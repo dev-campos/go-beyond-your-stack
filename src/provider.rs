@@ -22,19 +22,24 @@ pub fn reply(instructions: &str, context: Value) -> Option<String> {
         ]
     });
     if context.get("response_format").is_some() {
-        request["response_format"] = if context["response_format"] != "lesson packet"
-            && url.starts_with("https://api.groq.com/")
-            && matches!(model.as_str(), "openai/gpt-oss-20b" | "openai/gpt-oss-120b")
-        {
-            json!({
-                "type": "json_schema",
-                "json_schema": {"name": "lesson_verdict", "strict": true, "schema": {
-                    "type": "object",
-                    "properties": {"passed": {"type": "boolean"}, "feedback": {"type": "string"}},
-                    "required": ["passed", "feedback"],
-                    "additionalProperties": false
-                }}
-            })
+        request["response_format"] = if matches!(
+            model.as_str(),
+            "openai/gpt-oss-20b" | "openai/gpt-oss-120b"
+        ) {
+            let (name, schema) = if context["response_format"] == "lesson packet" {
+                ("lesson_packet", packet_schema())
+            } else {
+                (
+                    "lesson_verdict",
+                    json!({
+                        "type": "object",
+                        "properties": {"passed": {"type": "boolean"}, "feedback": {"type": "string"}},
+                        "required": ["passed", "feedback"],
+                        "additionalProperties": false
+                    }),
+                )
+            };
+            json!({"type": "json_schema", "json_schema": {"name": name, "strict": true, "schema": schema}})
         } else {
             json!({"type": "json_object"})
         };
@@ -53,4 +58,31 @@ pub fn reply(instructions: &str, context: Value) -> Option<String> {
         .as_str()?
         .trim();
     (!reply.is_empty()).then(|| reply.to_owned())
+}
+
+fn packet_schema() -> Value {
+    json!({
+        "type": "object",
+        "required": ["title", "objective", "explanation", "setup", "exercise", "questions"],
+        "additionalProperties": false,
+        "properties": {
+            "title": {"type": "string"},
+            "objective": {"type": "string"},
+            "explanation": {"type": "string"},
+            "setup": {"type": "string"},
+            "exercise": {"type": "string"},
+            "questions": {"type": "array", "minItems": 4, "maxItems": 4, "items": {
+                "type": "object",
+                "required": ["code", "prompt", "options", "correct", "explanation"],
+                "additionalProperties": false,
+                "properties": {
+                    "code": {"type": "string"},
+                    "prompt": {"type": "string"},
+                    "options": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "string"}},
+                    "correct": {"type": "integer", "minimum": 0, "maximum": 2},
+                    "explanation": {"type": "string"}
+                }
+            }}
+        }
+    })
 }

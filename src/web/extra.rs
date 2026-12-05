@@ -154,8 +154,13 @@ pub fn save(db: &Connection, id: i64, packet_id: i64) -> Result<ResponseBox> {
 }
 
 fn packet_html(packet: &Packet) -> String {
+    let setup = if !packet.setup.contains('\n') && packet.setup.matches("\\n").count() > 1 {
+        packet.setup.replace("\\n", "\n")
+    } else {
+        packet.setup.clone()
+    };
     format!("<p class='packet-text'>{}</p><h3>Try it locally</h3><pre>{}</pre><p class='packet-text'>{}</p>",
-        escape(&packet.explanation), escape(&packet.setup), escape(&packet.exercise))
+        escape(&packet.explanation), escape(&setup), escape(&packet.exercise))
 }
 
 pub fn with_lesson(

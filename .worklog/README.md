@@ -68,7 +68,7 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 - **Choice** Show the roadmap first. Start beginners with an explanation, learners with some experience with a question, and independent learners with several placement questions. Use short answers online and multiple choice offline. Mark confirmed carryovers on visible cards.
 - **Why** Learners can start immediately and initiate a carryover check from a relevant card when it helps.
 - **Agent role** The builder chose visible carryover cards and requested online guidance with an offline question set.
-- **Commits** Pending.
+- **Commits** `2c6e07e`.
 - **Looking back** Check that confirming carryover updates gaps while preserving the distinction from gate completion.
 
 ### D6. Use grouped cards and dedicated lesson pages
@@ -90,7 +90,7 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 - **Choice** Offer a bare-bones Cargo project and setup guide as optional hands-on practice. Increase exercise complexity toward an in-memory to-do API. Let learners complete the path in the browser by passing comprehension gates.
 - **Why** Learners practice installing and running Rust in a familiar problem domain.
 - **Agent role** The builder chose the standalone project and asked for increasing complexity as the learner progresses.
-- **Commits** Pending.
+- **Commits** `2c6e07e`.
 - **Looking back** Verify setup in a clean environment and check the capstone timing.
 
 ### D8. Persist local learner profiles in SQLite
@@ -124,7 +124,7 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 - **Why** Learners can deepen their understanding while the core path stays short and usable offline.
 - **Agent role** The builder confirmed the short curriculum and added the requirement for deeper practice and new topics.
 - **Commits** Pending.
-- **Looking back** Verify that optional tutor exchanges preserve the learner's current checkpoint.
+- **Looking back** Verified that asking a follow-up preserves the checkpoint and saved replies remain visible offline.
 
 ### D11. Offer custom skill packets alongside the core path
 
@@ -134,7 +134,7 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 - **Choice** Offer a prepared catalog in either mode and custom packet generation when the tutor is online. Save accepted packets with local setup instructions, graded questions, and persistent progress. Keep extra skills separate from the core path.
 - **Why** Learners can explore a specific interest and resume it offline without expanding the required curriculum for everyone.
 - **Agent role** The builder asked for complete packets for custom skills online and a prefilled set offline.
-- **Commits** Pending.
+- **Commits** `2c6e07e`.
 - **Looking back** Verified a live generated packet and used a simulated provider to test retained topics, saved packets, and offline completion after restart.
 
 ### D12. Map the Rust course onto the starter graph
@@ -145,7 +145,7 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 - **Choice** Extend the starter graph with eight Rust lesson skills. Use API, REST API, and JSON for transferable knowledge. Store additional prerequisite links in course metadata.
 - **Why** The learning path can branch after the fundamentals and keeps prior web experience visible without assuming it covers Rust-specific skills.
 - **Agent role** The builder approved the lessons. The agent inspected the starter graph and proposed the IDs and dependencies.
-- **Commits** Pending.
+- **Commits** `2c6e07e`.
 - **Looking back** Verify reachability, carryovers, and retained checkpoints when gaps change.
 
 ### D13. Build one browser lesson first

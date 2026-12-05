@@ -148,7 +148,8 @@ pub fn gaps(db: &Connection, id: i64) -> Result<ResponseBox> {
         levels.push_str("</select>");
     }
     let mut gaps = String::new();
-    for skill in graph.required().into_iter().chain(OPTIONAL) {
+    let required = graph.required();
+    for skill in required.iter().copied().chain(OPTIONAL) {
         let state = states.get(&skill);
         let completed = match super::graph::lesson_slug(skill) {
             Some(slug) => super::lesson_completed(db, id, slug)?,
@@ -166,9 +167,16 @@ pub fn gaps(db: &Connection, id: i64) -> Result<ResponseBox> {
                 _ => ("Gap", "remove", "Remove from path"),
             };
         let reason = if optional {
-            "Extra practice for this project."
+            "Extra practice for this project.".to_owned()
+        } else if skill == 10009 {
+            "The final step of the to-do API goal.".to_owned()
         } else {
-            "Part of the prerequisite graph for the Rust to-do API."
+            let dependents = required
+                .iter()
+                .filter(|id| graph.prerequisites(**id).contains(&skill))
+                .map(|id| graph.name(*id))
+                .collect::<Vec<_>>();
+            format!("Helps prepare for {}.", escape(&dependents.join(", ")))
         };
         let placement = if state.is_some_and(|s| s.level == 2) && TRANSFERABLE.contains(&skill) {
             format!(" <a href='/profiles/{id}/placement/{skill}'>Check what I know</a>")

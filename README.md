@@ -102,3 +102,5 @@ Copy `.env.example` to `.env`, then set `LLM_API_KEY`, `LLM_MODEL`, and `LLM_CHA
 In the browser, the tutor receives the question, code, submitted answer, and home stack when available. The app stores profiles and progress locally. When the provider fails, the lesson preserves the written answer and switches to its prepared check. You can also switch modes manually in Practice.
 
 **Optional practice** can generate and preview a lesson from a Rust topic while the tutor is online. Saving the packet makes its examples and graded questions available offline. Prepared optional skills are also available from the gap editor.
+
+Use **Ask the tutor** on a lesson for another example or a related question. The conversation is saved with that lesson and can be reviewed offline. Asking a follow-up does not change graded progress.
