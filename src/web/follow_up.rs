@@ -76,7 +76,7 @@ pub fn ask(
             "lesson": lesson.title,
             "learning_objective": lesson.outcome,
             "home_stack": profile::home_stack(db, id)?,
-            "session_minutes": super::pacing::current(db, id)?,
+            "lesson_minutes": lesson.minutes,
             "exercise": {"code": exercise.code, "prompt": exercise.prompt},
             "recent_exchanges": recent,
             "question": question

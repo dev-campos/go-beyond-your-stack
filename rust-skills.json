@@ -10,5 +10,7 @@
   {"id": 10009, "name": "List stored tasks", "parent_id": 10008},
   {"id": 10010, "name": "Iterators and closures", "parent_id": 10006},
   {"id": 10011, "name": "Enums and pattern matching", "parent_id": 10006},
-  {"id": 10012, "name": "Modules and crates", "parent_id": 10001}
+  {"id": 10012, "name": "Modules and crates", "parent_id": 10001},
+  {"id": 10013, "name": "Advanced Cargo: manifests and targets", "parent_id": 10001},
+  {"id": 10014, "name": "Expert Cargo: workspaces and configuration", "parent_id": 10013}
 ]

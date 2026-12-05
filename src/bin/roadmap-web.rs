@@ -6,8 +6,6 @@ mod extra;
 mod follow_up;
 #[path = "../web/graph.rs"]
 mod graph;
-#[path = "../web/pacing.rs"]
-mod pacing;
 #[path = "../web/profile.rs"]
 mod profile;
 #[path = "../provider.rs"]
@@ -87,7 +85,6 @@ fn main() -> Result<()> {
              FROM attempts;",
     )?;
     profile::init(&db)?;
-    pacing::init(&db)?;
     extra::init(&db)?;
     follow_up::init(&db)?;
     let server = Server::http(format!("127.0.0.1:{port}"))?;
@@ -198,13 +195,6 @@ fn route(db: &Connection, request: &mut Request) -> Result<ResponseBox> {
                 }
                 (Method::Get, ["gaps"]) => profile::gaps(db, id),
                 (Method::Get, ["reference"]) => resources::index(id),
-                (Method::Post, ["session-budget"]) => {
-                    let form = read_form(request)?;
-                    if let Ok(minutes) = field(&form, "minutes").parse() {
-                        pacing::save(db, id, minutes)?;
-                    }
-                    Ok(redirect(&format!("/profiles/{id}#session-plan")))
-                }
                 (Method::Post, ["gaps"]) => profile::save(db, id, &read_form(request)?),
                 (Method::Post, ["gaps", "edit"]) => profile::edit(db, id, &read_form(request)?),
                 (Method::Get, ["optional"]) => extra::index(db, id, "", ""),
@@ -636,29 +626,6 @@ fn roadmap(db: &Connection, id: i64, name: &str) -> Result<ResponseBox> {
                 .iter()
                 .find(|(slug, answers, completed)| visible(slug) && !completed && answers.len() < 4)
         });
-    let budget = pacing::current(db, id)?;
-    let choices = progress
-        .iter()
-        .filter(|(slug, answers, completed)| visible(slug) && !completed && answers.len() < 4)
-        .filter_map(|(slug, _, _)| {
-            let lesson = LESSONS.iter().find(|lesson| lesson.slug == *slug)?;
-            let skill = graph::lesson_skill(slug)?;
-            Some(pacing::Candidate {
-                slug,
-                skill,
-                title: lesson.title,
-                minutes: u16::from(lesson.minutes),
-                prerequisites: graph.prerequisites(skill),
-            })
-        })
-        .collect::<Vec<_>>();
-    let session = pacing::plan(
-        id,
-        budget,
-        recommendation.map(|(slug, _, _)| *slug),
-        &choices,
-        available,
-    );
     let lead = if let Some((slug, answers, _)) = recommendation {
         let lesson = LESSONS
             .iter()
@@ -669,7 +636,7 @@ fn roadmap(db: &Connection, id: i64, name: &str) -> Result<ResponseBox> {
         } else {
             "Resume lesson"
         };
-        format!("<section class='resume'><div><p class='eyebrow'>Recommended · {} min</p>
+        format!("<section class='resume'><div><p class='eyebrow'>Recommended · about {} min</p>
                  <h2>{}</h2><p>{}</p></div><a class='button' href='/profiles/{id}/lessons/{slug}'>{action} →</a></section>",
                 lesson.minutes, lesson.title, lesson.outcome)
     } else {
@@ -736,8 +703,12 @@ fn roadmap(db: &Connection, id: i64, name: &str) -> Result<ResponseBox> {
         } else {
             format!("/profiles/{id}/gaps")
         };
+        let details = optional_lesson.and_then(course::prepared);
+        let estimate = details.as_ref().map_or_else(String::new, |(lesson, _)| {
+            format!("<span>{} min</span>", lesson.minutes)
+        });
         cards.push_str(&format!(
-            "<a class='card' href='{link}'><div class='card-meta'>{status}</div><h3>{}</h3></a>",
+            "<a class='card' href='{link}'><div class='card-meta'><span>{status}</span>{estimate}</div><h3>{}</h3></a>",
             graph.name(skill)
         ));
     }
@@ -747,7 +718,7 @@ fn roadmap(db: &Connection, id: i64, name: &str) -> Result<ResponseBox> {
         "<div class='profile'><span>{}</span><a href='/profiles/{id}/gaps'>Profile and gaps</a><a href='/profiles/{id}/reference'>Rust reference</a><a href='/profiles/{id}/optional'>Optional practice</a><a href='/profiles'>Switch profile</a></div>
          <section class='intro'><p class='eyebrow'>TypeScript / Node.js → Rust</p><h1>Build a Rust to-do API.</h1>
          <p>Learn the language in short sessions. Build the project locally whenever you’re ready.</p></section>
-         {lead}{session}{cards}",
+         {lead}{cards}",
         escape(name)
     )))
 }
@@ -762,16 +733,26 @@ fn practice(
 ) -> Result<ResponseBox> {
     let mut content = format!(
         "<a class='back' href='/profiles/{id}'>← Back to roadmap</a>
-         <section class='intro narrow'><p class='eyebrow'>{} · {} min</p><h1>{}</h1><p>{}</p></section>",
+         <section class='intro narrow'><p class='eyebrow'>{} · about {} min</p><h1>{}</h1><p>{}</p></section>",
         lesson.group, lesson.minutes, escape(lesson.title), escape(lesson.outcome)
     );
+    let previous = attempts(db, id, lesson.slug)?;
+    let completed = previous.iter().any(|attempt| attempt.passed);
+    let last_step = if completed || previous.len() == material.questions.len() {
+        previous.len() - 1
+    } else {
+        previous.len()
+    };
+    let step = requested.unwrap_or(last_step).min(last_step);
     let graph = graph::Graph::load()?;
     let states = profile::skills(db, id)?;
     let mut prerequisites = Vec::new();
     if let Some(skill) = graph::lesson_skill(lesson.slug) {
         for dependency in graph.prerequisites(skill) {
             let name = graph.name(dependency);
-            if let Some(slug) = graph::lesson_slug(dependency) {
+            if let Some(slug) =
+                graph::lesson_slug(dependency).or_else(|| graph::optional_slug(dependency))
+            {
                 if !lesson_completed(db, id, slug)? {
                     prerequisites.push(format!(
                         "<a href='/profiles/{id}/lessons/{slug}'>{name}</a>"
@@ -799,14 +780,6 @@ fn practice(
         ));
     }
     let path = format!("/profiles/{id}/lessons/{}", lesson.slug);
-    let previous = attempts(db, id, lesson.slug)?;
-    let completed = previous.iter().any(|attempt| attempt.passed);
-    let last_step = if completed || previous.len() == material.questions.len() {
-        previous.len() - 1
-    } else {
-        previous.len()
-    };
-    let step = requested.unwrap_or(last_step).min(last_step);
     let question = &material.questions[step];
     let answered = previous.get(step);
     let online = tutor_online(db, id)?;
@@ -946,6 +919,9 @@ fn practice(
     content.push_str("</nav>");
     content.push_str("</section>");
     content.push_str(&follow_up::panel(db, id, lesson.slug, step)?);
+    if lesson.slug == "setup" {
+        content.push_str(&format!("<p class='narrow'><a href='/profiles/{id}/optional'>Continue with advanced Cargo practice</a></p>"));
+    }
     content.push_str(&resources::panel(id, lesson.slug));
     Ok(page(200, lesson.title, content))
 }

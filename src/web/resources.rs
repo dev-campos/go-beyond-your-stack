@@ -93,6 +93,30 @@ const REFERENCES: &[(&str, &str, &str, &str)] = &[
         "https://doc.rust-lang.org/book/ch07-02-defining-modules-to-control-scope-and-privacy.html",
         "Find where mod, pub, and use fit in a small project.",
     ),
+    (
+        "cargo-targets",
+        "The Cargo manifest",
+        "https://doc.rust-lang.org/cargo/reference/manifest.html",
+        "Look up package settings such as edition, dependencies, and default-run.",
+    ),
+    (
+        "cargo-targets",
+        "Cargo package layout",
+        "https://doc.rust-lang.org/cargo/guide/project-layout.html",
+        "See where Cargo discovers binaries and examples.",
+    ),
+    (
+        "cargo-workspaces",
+        "Cargo workspaces",
+        "https://doc.rust-lang.org/cargo/reference/workspaces.html",
+        "See how member packages share a lockfile and output directory.",
+    ),
+    (
+        "cargo-workspaces",
+        "Cargo configuration",
+        "https://doc.rust-lang.org/cargo/reference/config.html#buildtarget-dir",
+        "Look up how target-dir controls the build output directory.",
+    ),
 ];
 
 const SNIPPETS: &[(&str, &str)] = &[

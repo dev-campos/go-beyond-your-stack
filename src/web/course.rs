@@ -1,5 +1,7 @@
 #[path = "advanced.rs"]
 mod advanced;
+#[path = "cargo_lessons.rs"]
+mod cargo_lessons;
 #[path = "electives.rs"]
 mod electives;
 
@@ -25,7 +27,7 @@ pub fn prepared(slug: &str) -> Option<(Lesson<'static>, Material<'static>)> {
                 Question { code: "POST valid task → 201\nGET /tasks → ?", prompt: "What confirms the feature works across both requests?", options: ["The GET body contains the task created by POST.", "The GET returns no JSON.", "The two requests use identical HTTP methods."], correct: 0, explanation: "Reading the created task verifies the shared state and both handlers." },
             ] },
         ),
-        _ => return electives::prepared(slug),
+        _ => return cargo_lessons::prepared(slug).or_else(|| electives::prepared(slug)),
     })
 }
 
@@ -47,7 +49,7 @@ pub fn material(slug: &str) -> Option<Material<'static>> {
                 <dt><code>{ … }</code></dt><dd>The braces contain the function body, the instructions that run when the function is called.</dd>
                 <dt><code>println!(…);</code></dt><dd>Prints text followed by a newline, much like <code>console.log()</code>. The <code>!</code> tells you this is a macro. For now, you can read the line as ‘print this message.’ The semicolon ends the statement.</dd></dl>
                 <p>To try it on your machine, <a href='https://rustup.rs/'>install Rust and Cargo</a>, open the repository's <code>learner</code> directory, and run <code>cargo run</code>. Replace the message in <code>src/main.rs</code> and run it again. You can also answer the questions here from the examples.</p>",
-            walkthrough: "Find main first. Read its body from top to bottom. For each println! call, read the text between the quotes. Each call ends its output with a new line.",
+            walkthrough: "Start in the folder containing Cargo.toml. Cargo builds the package and, with cargo run, launches the executable. Read the lines in main to predict what the program prints.",
             reading: "https://doc.rust-lang.org/book/ch01-02-hello-world.html",
             questions: &SETUP_QUESTIONS,
         },
@@ -93,7 +95,7 @@ pub const LESSONS: [Lesson; 8] = [
         group: "Rust fundamentals",
         title: "Cargo and your first program",
         outcome: "Read and make sense of a minimal Rust program.",
-        minutes: 10,
+        minutes: 15,
     },
     Lesson {
         slug: "bindings",

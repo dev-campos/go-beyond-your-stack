@@ -181,13 +181,13 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 - **Commits** See the `Decision: D15` trailer.
 - **Looking back** Verified all five snippets with the Rust compiler, including the intentional E0382 example, and completed each new elective with the tutor offline.
 
-### D16. Plan a session around available time
+### D16. Keep each lesson focused on one outcome
 
 - **When** Browser iteration after the main path.
-- **Context** Learners can have a short window before standup or time for a longer project session.
-- **Options considered** One fixed pace, separate versions of every lesson, or a budget applied to reusable lesson blocks.
-- **Choice** Offer 15, 30, 60, and 120 minutes. Generate a deterministic offline suggestion from lesson estimates and saved progress. Let the tutor adapt its guidance when the learner describes their time.
-- **Why** A time budget changes what to tackle next while preserving the same learning outcomes and checkpoints.
-- **Agent role** The builder proposed the time presets and a conversational online mode. The agent proposed reusing the existing lessons.
+- **Context** Learners may need a short introduction or want to study the same subject in more depth.
+- **Options considered** Fixed core and elective lessons, or alternate lengths for one lesson.
+- **Choice** Keep the basic Cargo lesson in the core path. Add separate elective lessons on targets and workspaces, each with its own estimate and checkpoint. Prerequisites guide learners without locking the lessons.
+- **Why** A recorded completion corresponds to a defined outcome. Learners can pick an estimate that fits their time.
+- **Agent role** The builder chose distinct levels to keep prerequisites and progress clear. The agent authored the electives and added them to the skill graph.
 - **Commits** See the `Decision: D16` trailer.
-- **Looking back** Checked all four budgets, persistence across app restarts, and profile isolation. A mock provider verified the follow-up request includes the selected time.
+- **Looking back** Lesson estimates are visible on the cards. The tutor can pace its guidance using the time given in chat.

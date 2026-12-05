@@ -57,9 +57,25 @@ fn validated(packet: &Packet) -> bool {
 }
 
 pub fn index(db: &Connection, id: i64, topic: &str, feedback: &str) -> Result<ResponseBox> {
+    let mut cargo = String::new();
+    for slug in ["cargo-targets", "cargo-workspaces"] {
+        if let Some((lesson, _)) = super::course::prepared(slug) {
+            let status = if super::lesson_completed(db, id, slug)? {
+                "Completed"
+            } else {
+                "Ready to try"
+            };
+            cargo.push_str(&format!(
+                "<a class='card' href='/profiles/{id}/lessons/{slug}'><div class='card-meta'>
+                 <span>{status}</span><span>{} min</span></div><h3>{}</h3><p>{}</p></a>",
+                lesson.minutes, lesson.title, lesson.outcome
+            ));
+        }
+    }
     let mut content = format!(
         "{}<section class='intro narrow'><h1>Optional practice</h1>
         <p>Explore a topic alongside the Rust to-do API path.</p></section>
+        <section class='group narrow'><h2>Go deeper with Cargo</h2><div class='cards'>{cargo}</div></section>
         <section class='panel narrow'><h2>Prepared lessons</h2>
         <p>Add an offline lesson on iterators, enums, modules, Git, or Postman.</p>
         <a href='/profiles/{id}/gaps#skill-gaps'>Browse prepared skills</a></section>
