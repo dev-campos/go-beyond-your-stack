@@ -168,7 +168,7 @@ pub fn generate(db: &Connection, id: i64, form: &[(String, String)]) -> Result<R
         include_str!("../../tutor/generate.md"),
         json!({
             "response_format": "lesson packet", "topic": topic, "level": level, "learner_goal": goal,
-            "home_stack": profile::home_stack(db, id)?
+            "home_stack": profile::HOME_STACK
         }),
     )
     .and_then(|reply| {

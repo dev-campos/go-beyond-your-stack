@@ -75,7 +75,7 @@ pub fn ask(
         json!({
             "lesson": lesson.title,
             "learning_objective": lesson.outcome,
-            "home_stack": profile::home_stack(db, id)?,
+            "home_stack": profile::HOME_STACK,
             "learner_goal": profile::learning_goal(db, id)?.title(),
             "lesson_minutes": lesson.minutes,
             "level": lesson.level,

@@ -77,6 +77,8 @@ Submit using the challenge page in the Proxify Hackathons app, **before Wed 9 De
 
 Rust Roadmap is a local browser app for learning Rust in short sessions. Choose a goal when you create a profile: learn Rust fundamentals, build a command-line tool, or build a to-do API. Each goal produces its own graph-derived gaps and lesson path. Each lesson supports written tutor feedback or offline multiple choice. Install Rust and Cargo, then run this command from the repository root.
 
+The first release is designed for developers coming from TypeScript and Node.js. You can record your experience and skill levels in the profile.
+
 ```text
 cargo run
 ```
@@ -104,3 +106,7 @@ In the browser, the tutor receives the question, code, submitted answer, and hom
 **Optional practice** groups prepared lessons by subject and level. With the tutor online, pick a topic and level to generate a lesson with its own duration estimate. Saving the packet makes its examples and graded questions available offline.
 
 Use **Ask the tutor** on a lesson for another example or a related question. The conversation is saved with that lesson and can be reviewed offline. Asking a follow-up does not change graded progress.
+
+### Product roadmap
+
+Add a starting-stack picker as more languages are supported. Give each new starting stack its own skill carryovers, lesson comparisons, and tutor context.

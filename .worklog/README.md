@@ -18,7 +18,6 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 
 ### D1. Keep planning independent of tutor calls
 
-- **When** Day 1.
 - **Context** Predictable gap edits and progress during provider outages.
 - **Options considered** LLM-generated plans or deterministic planning from the starter graph.
 - **Choice** Use the graph for planning and give the tutor only the current exercise and relevant learner context.
@@ -35,7 +34,6 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 - **Why** A learner can make progress in short blocks without replaying a lesson after a break.
 - **Agent role** The builder chose the 20-minute challenge prompt and kept the Practice sequence.
 - **Commits** `aeb6cf5`.
-- **Looking back** Time the first complete lesson with a Rust beginner.
 
 ### D3. Gate completion with online and offline feedback
 
@@ -189,7 +187,6 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 - **Looking back** Lesson estimates are visible on the cards. The tutor can pace its guidance using the time given in chat.
 
 ### D17. Offer independent levels across the course
-
 - **Choice** Give each core subject a Basic lesson and two prepared electives with separate checkpoints. For generated electives, the learner chooses the level and the tutor estimates duration from the content.
 - **Commits** `712273d`.
 
@@ -197,3 +194,6 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 - **Choice** Resolve fundamentals, CLI, and API paths from separate graph targets. Keep progress on shared lessons when the profile changes goals.
 - **Agent role** The builder identified goal selection as part of the rubric. The agent wired the selector to the graph, skill profile, roadmap, and tutor.
 - **Commits** See the `Decision: D18` trailer.
+
+### D19. Focus v0 on the TypeScript and Node.js transition
+- **Choice** Use TypeScript and Node.js for lesson comparisons and tutor context. Add a starting-stack picker when more stacks have their own carryover rules and examples. See the `Decision: D19` trailer.

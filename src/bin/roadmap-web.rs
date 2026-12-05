@@ -353,13 +353,14 @@ fn profiles(db: &Connection, feedback: &str) -> Result<ResponseBox> {
         200,
         "Choose a profile",
         format!(
-            "<section class='intro narrow'><p class='eyebrow'>TypeScript / Node.js → Rust</p>
+            "<section class='intro narrow'><p class='eyebrow'>{} → Rust</p>
          <h1>Learn Rust in<br>20-minute sessions.</h1>
          <p>Choose a goal and work through the Rust skills that help you reach it.</p></section>
          <section class='panel narrow'>{existing}<h2>Start a profile</h2>{feedback}
          <form method='post' action='/profiles'><label for='name'>Display name</label>
          <input id='name' name='name' maxlength='60' required autocomplete='nickname'>
          {}<button>Open roadmap</button></form></section>",
+            profile::HOME_STACK,
             profile::goal_field(graph::Goal::default())
         ),
     ))
@@ -452,7 +453,7 @@ struct Verdict {
     feedback: String,
 }
 
-fn grade_answer(question: &Question, written: &str, home_stack: Option<&str>) -> Option<Verdict> {
+fn grade_answer(question: &Question, written: &str) -> Option<Verdict> {
     let instructions = include_str!("../../tutor/practice.md")
         .split_once("## Browser answer grading")
         .expect("grading instructions")
@@ -466,7 +467,7 @@ fn grade_answer(question: &Question, written: &str, home_stack: Option<&str>) ->
             "expected_answer": question.options[question.correct],
             "explanation": question.explanation,
             "learner_answer": written,
-            "home_stack": home_stack
+            "home_stack": profile::HOME_STACK
         }),
     )
     .and_then(|reply| serde_json::from_str::<Verdict>(&reply).ok())
@@ -491,9 +492,7 @@ fn recheck_answer(
             && field(&form, "round") == answer.round
         {
             if let Some(written) = &answer.written {
-                let Some(verdict) =
-                    grade_answer(question, written, profile::home_stack(db, id)?.as_deref())
-                else {
+                let Some(verdict) = grade_answer(question, written) else {
                     return Ok(redirect(&format!("{path}&recheck=unavailable#practice")));
                 };
                 db.execute(
@@ -550,9 +549,7 @@ fn submit_answer(
             answer == question.correct,
         )
     } else if online && !written.is_empty() && written.chars().count() <= 600 {
-        let Some(verdict) =
-            grade_answer(question, written, profile::home_stack(db, id)?.as_deref())
-        else {
+        let Some(verdict) = grade_answer(question, written) else {
             db.execute(
                 "INSERT INTO tutor_fallbacks VALUES (?1, ?2, ?3, ?4, ?5)",
                 params![id, slug, index as u8, round, written],
@@ -751,10 +748,10 @@ fn roadmap(db: &Connection, id: i64, name: &str) -> Result<ResponseBox> {
     }
     Ok(page(200, "Your roadmap", format!(
         "<div class='profile'><span>{}</span><a href='/profiles/{id}/gaps'>Profile and gaps</a><a href='/profiles/{id}/reference'>Rust reference</a><a href='/profiles/{id}/optional'>Optional practice</a><a href='/profiles'>Switch profile</a></div>
-         <section class='intro'><p class='eyebrow'>Rust learning goal</p><h1>{}</h1>
+         <section class='intro'><p class='eyebrow'>{} → Rust</p><h1>{}</h1>
          <p>{}</p></section>
          {lead}{cards}",
-        escape(name), goal.title(), goal.description()
+        escape(name), profile::HOME_STACK, goal.title(), goal.description()
     )))
 }
 

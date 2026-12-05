@@ -8,6 +8,8 @@ use serde_json::json;
 use std::collections::BTreeMap;
 use tiny_http::ResponseBox;
 
+pub const HOME_STACK: &str = "TypeScript / Node.js";
+
 #[derive(Default)]
 pub struct SkillState {
     pub level: u8,
@@ -57,17 +59,6 @@ pub fn skills(db: &Connection, id: i64) -> Result<BTreeMap<u32, SkillState>> {
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
-pub fn home_stack(db: &Connection, id: i64) -> Result<Option<String>> {
-    Ok(db
-        .query_row(
-            "SELECT stack FROM learner_details WHERE profile_id=?1",
-            [id],
-            |row| row.get::<_, String>(0),
-        )
-        .optional()?
-        .filter(|stack| !stack.is_empty()))
-}
-
 pub fn learning_goal(db: &Connection, id: i64) -> Result<Goal> {
     let value: Option<String> = db
         .query_row(
@@ -108,16 +99,15 @@ pub fn goal_field(selected: Goal) -> String {
 }
 
 pub fn save(db: &Connection, id: i64, form: &[(String, String)]) -> Result<ResponseBox> {
-    let stack: String = field(form, "stack").trim().chars().take(80).collect();
     let experience: String = field(form, "experience").trim().chars().take(280).collect();
     let tx = db.unchecked_transaction()?;
     if let Some(goal) = Goal::parse(field(form, "goal")) {
         save_goal(&tx, id, goal)?;
     }
     tx.execute(
-        "INSERT INTO learner_details VALUES (?1,?2,?3) ON CONFLICT(profile_id)
-                DO UPDATE SET stack=excluded.stack, experience=excluded.experience",
-        params![id, stack, experience],
+        "INSERT INTO learner_details(profile_id,stack,experience) VALUES (?1,?2,?3)
+         ON CONFLICT(profile_id) DO UPDATE SET experience=excluded.experience",
+        params![id, HOME_STACK, experience],
     )?;
     for skill in TRANSFERABLE
         .into_iter()
@@ -168,11 +158,11 @@ pub fn gaps(db: &Connection, id: i64) -> Result<ResponseBox> {
     let selected = learning_goal(db, id)?;
     let states = skills(db, id)?;
     let required = graph.required(selected);
-    let (stack, experience): (String, String) = db
+    let experience: String = db
         .query_row(
-            "SELECT stack,experience FROM learner_details WHERE profile_id=?1",
+            "SELECT experience FROM learner_details WHERE profile_id=?1",
             [id],
-            |row| Ok((row.get(0)?, row.get(1)?)),
+            |row| row.get(0),
         )
         .optional()?
         .unwrap_or_default();
@@ -249,12 +239,12 @@ pub fn gaps(db: &Connection, id: i64) -> Result<ResponseBox> {
         <section class='panel narrow'><h2>Your learning profile</h2><form method='post'>
         {}
         <p>Changing your goal keeps your completed lessons and skill edits.</p>
-        <label for='stack'>Home stack</label><input id='stack' name='stack' maxlength='80' value='{}' placeholder='TypeScript and Node.js'>
+        <p><strong>Starting stack</strong> {HOME_STACK}</p>
         <label for='experience'>Experience</label><textarea id='experience' name='experience' maxlength='280'>{}</textarea>
         <p>Record your current skill levels. Passing a lesson's check marks that Rust skill complete.</p>
         <div class='skill-levels'>{levels}</div><button>Save profile</button></form></section>
         <section class='panel' id='skill-gaps'><h2>Skill gaps and additions</h2><ul class='gap-list'>{gaps}</ul></section>",
-        goal(id), selected.description(), goal_field(selected), escape(&stack), escape(&experience))))
+        goal(id), selected.description(), goal_field(selected), escape(&experience))))
 }
 
 const WEB_CHECKS: [[(&str, [&str; 3]); 3]; 3] = [
@@ -345,7 +335,7 @@ pub fn placement(
                 saved_answers = answers.clone();
                 let verdict = provider::reply("Assess prior knowledge of the given topic. Each answer must be semantically correct. Accept equivalent wording. Return JSON with passed (boolean) and feedback (string). Give specific guidance on any mistake.", json!({
                     "response_format": "placement verdict", "skill": graph.name(skill),
-                    "home_stack": home_stack(db, id)?,
+                    "home_stack": HOME_STACK,
                     "questions": WEB_CHECKS[index].iter().zip(answers).map(|((prompt, options), answer)| json!({
                         "question": prompt, "expected": options[0], "answer": answer,
                     })).collect::<Vec<_>>()
