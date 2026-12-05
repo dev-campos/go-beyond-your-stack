@@ -103,7 +103,7 @@ pub fn index(
 ) -> Result<ResponseBox> {
     let mut content = format!(
         "{}<section class='intro narrow'><h1>Optional practice</h1>
-        <p>Explore a topic alongside the Rust to-do API path.</p></section>
+        <p>Explore a topic alongside your current Rust goal.</p></section>
         <section class='panel narrow'><h2>Generate a lesson</h2>",
         profile::goal(id)
     );
@@ -163,7 +163,7 @@ pub fn generate(db: &Connection, id: i64, form: &[(String, String)]) -> Result<R
             "Enter a Rust topic while the tutor is online.",
         );
     }
-    let goal = "Learn Rust through a to-do API";
+    let goal = profile::learning_goal(db, id)?.title();
     let packet = provider::reply(
         include_str!("../../tutor/generate.md"),
         json!({

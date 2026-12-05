@@ -176,8 +176,20 @@ fn route(db: &Connection, request: &mut Request) -> Result<ResponseBox> {
                     "<p class='notice'>Enter a name between 1 and 60 characters.</p>",
                 );
             }
-            db.execute("INSERT INTO profiles(name) VALUES (?1)", [name])?;
-            Ok(redirect(&format!("/profiles/{}", db.last_insert_rowid())))
+            let requested = field(&form, "goal");
+            let goal = match (graph::Goal::parse(requested), requested.is_empty()) {
+                (Some(goal), _) => goal,
+                (None, true) => graph::Goal::default(),
+                (None, false) => {
+                    return profiles(db, "<p class='notice'>Choose a learning goal.</p>")
+                }
+            };
+            let tx = db.unchecked_transaction()?;
+            tx.execute("INSERT INTO profiles(name) VALUES (?1)", [name])?;
+            let id = tx.last_insert_rowid();
+            profile::save_goal(&tx, id, goal)?;
+            tx.commit()?;
+            Ok(redirect(&format!("/profiles/{id}")))
         }
         (method, ["", "profiles", profile, rest @ ..]) => {
             let method = method.clone();
@@ -343,11 +355,12 @@ fn profiles(db: &Connection, feedback: &str) -> Result<ResponseBox> {
         format!(
             "<section class='intro narrow'><p class='eyebrow'>TypeScript / Node.js → Rust</p>
          <h1>Learn Rust in<br>20-minute sessions.</h1>
-         <p>Work toward a small to-do API, one concept at a time.</p></section>
+         <p>Choose a goal and work through the Rust skills that help you reach it.</p></section>
          <section class='panel narrow'>{existing}<h2>Start a profile</h2>{feedback}
          <form method='post' action='/profiles'><label for='name'>Display name</label>
          <input id='name' name='name' maxlength='60' required autocomplete='nickname'>
-         <button>Open roadmap</button></form></section>"
+         {}<button>Open roadmap</button></form></section>",
+            profile::goal_field(graph::Goal::default())
         ),
     ))
 }
@@ -575,6 +588,8 @@ fn submit_answer(
 
 fn roadmap(db: &Connection, id: i64, name: &str) -> Result<ResponseBox> {
     let graph = graph::Graph::load()?;
+    let goal = profile::learning_goal(db, id)?;
+    let required = graph.required(goal);
     let states = profile::skills(db, id)?;
     let mut progress = Vec::new();
     for lesson in &LESSONS {
@@ -594,8 +609,9 @@ fn roadmap(db: &Connection, id: i64, name: &str) -> Result<ResponseBox> {
         }
     };
     let visible = |slug| {
-        graph::lesson_skill(slug)
-            .is_some_and(|skill| states.get(&skill).is_none_or(|state| state.edit != -1))
+        graph::lesson_skill(slug).is_some_and(|skill| {
+            required.contains(&skill) && states.get(&skill).is_none_or(|state| state.edit != -1)
+        })
     };
     let last: Option<String> = db
         .query_row(
@@ -639,18 +655,28 @@ fn roadmap(db: &Connection, id: i64, name: &str) -> Result<ResponseBox> {
         format!("<section class='resume'><div><p class='eyebrow'>Recommended · {} · about {} min</p>
                  <h2>{}</h2><p>{}</p></div><a class='button' href='/profiles/{id}/lessons/{slug}'>{action} →</a></section>",
                 lesson.level.label(), lesson.minutes, lesson.title, lesson.outcome)
+    } else if progress
+        .iter()
+        .any(|(slug, _, done)| visible(slug) && !done)
+    {
+        "<section class='resume'><div><h2>Come back to finish your path</h2><p>You can review your earlier answers below.</p></div></section>".into()
+    } else if progress.iter().any(|(slug, _, _)| visible(slug)) {
+        "<section class='resume'><div><h2>Path complete</h2><p>Revisit your answers or choose a new goal in your profile.</p></div></section>".into()
     } else {
-        "<section class='resume'><div><h2>Fundamentals complete</h2><p>You can revisit your answers below.</p></div></section>".into()
+        "<section class='resume'><div><h2>No lessons on this path</h2><p>Restore a skill in your profile to keep learning.</p></div></section>".into()
     };
     let mut cards = String::new();
-    for group in ["Rust fundamentals", "Build the API"] {
+    for group in ["Rust fundamentals", "Build the CLI", "Build the API"] {
+        let lessons = LESSONS
+            .iter()
+            .filter(|lesson| lesson.group == group && visible(lesson.slug));
+        if lessons.clone().next().is_none() {
+            continue;
+        }
         cards.push_str(&format!(
             "<section class='group'><h2>{group}</h2><div class='cards'>"
         ));
-        for lesson in LESSONS.iter().filter(|lesson| lesson.group == group) {
-            if !visible(lesson.slug) {
-                continue;
-            }
+        for lesson in lessons {
             let state = match progress.iter().find(|(slug, _, _)| *slug == lesson.slug) {
                 Some((_, _, true)) => "Completed",
                 Some((_, answers, _)) if answers.is_empty() => "Ready to try",
@@ -674,9 +700,7 @@ fn roadmap(db: &Connection, id: i64, name: &str) -> Result<ResponseBox> {
         }
         cards.push_str("</div></section>");
     }
-    cards.push_str(
-        "<section class='group'><h2>Transferable and optional skills</h2><div class='cards'>",
-    );
+    let mut additions = String::new();
     for skill in graph::TRANSFERABLE
         .into_iter()
         .chain(graph::optional_skills())
@@ -686,6 +710,7 @@ fn roadmap(db: &Connection, id: i64, name: &str) -> Result<ResponseBox> {
         let optional = optional_lesson.is_some();
         if state.is_some_and(|state| state.edit == -1)
             || (optional && !state.is_some_and(|state| state.edit == 1))
+            || (!optional && !required.contains(&skill))
         {
             continue;
         }
@@ -715,19 +740,21 @@ fn roadmap(db: &Connection, id: i64, name: &str) -> Result<ResponseBox> {
                 lesson.minutes
             )
         });
-        cards.push_str(&format!(
+        additions.push_str(&format!(
             "<a class='card' href='{link}'><div class='card-meta'><span>{status}</span>{estimate}</div><h3>{}</h3></a>",
             graph.name(skill)
         ));
     }
-    cards.push_str(&extra::cards(db, id)?);
-    cards.push_str("</div></section>");
+    additions.push_str(&extra::cards(db, id)?);
+    if !additions.is_empty() {
+        cards.push_str(&format!("<section class='group'><h2>Transferable and optional skills</h2><div class='cards'>{additions}</div></section>"));
+    }
     Ok(page(200, "Your roadmap", format!(
         "<div class='profile'><span>{}</span><a href='/profiles/{id}/gaps'>Profile and gaps</a><a href='/profiles/{id}/reference'>Rust reference</a><a href='/profiles/{id}/optional'>Optional practice</a><a href='/profiles'>Switch profile</a></div>
-         <section class='intro'><p class='eyebrow'>TypeScript / Node.js → Rust</p><h1>Build a Rust to-do API.</h1>
-         <p>Learn the language in short sessions. Build the project locally whenever you’re ready.</p></section>
+         <section class='intro'><p class='eyebrow'>Rust learning goal</p><h1>{}</h1>
+         <p>{}</p></section>
          {lead}{cards}",
-        escape(name)
+        escape(name), goal.title(), goal.description()
     )))
 }
 

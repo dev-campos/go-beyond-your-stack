@@ -28,16 +28,65 @@ fn optional_lessons() -> impl Iterator<Item = (u32, &'static str)> {
 pub fn optional_skills() -> impl Iterator<Item = u32> {
     optional_lessons().map(|(id, _)| id)
 }
-pub const CURRICULUM: [(u32, &str); 8] = [
+pub const CURRICULUM: [(u32, &str); 9] = [
     (10001, "setup"),
     (10006, "bindings"),
     (10002, "ownership"),
     (10007, "borrowing"),
     (10003, "errors"),
+    (10004, "cli"),
     (10005, "handler"),
     (10008, "create"),
     (10009, "list"),
 ];
+
+#[derive(Clone, Copy, Default)]
+pub enum Goal {
+    #[default]
+    Api,
+    Fundamentals,
+    Cli,
+}
+
+impl Goal {
+    pub const ALL: [Self; 3] = [Self::Api, Self::Fundamentals, Self::Cli];
+
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|goal| goal.value() == value)
+    }
+
+    pub fn value(self) -> &'static str {
+        match self {
+            Self::Api => "api",
+            Self::Fundamentals => "fundamentals",
+            Self::Cli => "cli",
+        }
+    }
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Api => "Build a Rust to-do API",
+            Self::Fundamentals => "Learn Rust fundamentals",
+            Self::Cli => "Build a Rust command-line tool",
+        }
+    }
+
+    pub fn description(self) -> &'static str {
+        match self {
+            Self::Api => "Learn the basics, then read, create, and list tasks through an HTTP API.",
+            Self::Fundamentals => "Get comfortable with functions, ownership, borrowing, and handling errors.",
+            Self::Cli => "Use Rust to read a command-line argument and return a useful result or usage error.",
+        }
+    }
+
+    pub fn targets(self) -> &'static [u32] {
+        match self {
+            Self::Api => &[10009],
+            Self::Fundamentals => &[10007, 10003],
+            Self::Cli => &[10004],
+        }
+    }
+}
 
 pub struct Graph(BTreeMap<u32, Skill>);
 
@@ -69,6 +118,7 @@ impl Graph {
             .collect();
         match id {
             256 => parents.clear(), // JSON can be demonstrated independently of JavaScript.
+            10004 => parents.push(10002),
             10005 => parents.extend([10006, 256]),
             10008 => parents.push(10003),
             10009 => parents.push(10007),
@@ -77,9 +127,9 @@ impl Graph {
         parents
     }
 
-    pub fn required(&self) -> BTreeSet<u32> {
+    pub fn required(&self, goal: Goal) -> BTreeSet<u32> {
         let mut result = BTreeSet::new();
-        let mut pending = vec![10009];
+        let mut pending = goal.targets().to_vec();
         while let Some(id) = pending.pop() {
             if result.insert(id) {
                 pending.extend(self.prerequisites(id));
@@ -130,7 +180,9 @@ mod tests {
             let expert_id = lesson_skill(expert).unwrap();
             assert_eq!(graph.prerequisites(advanced_id), [basic_id]);
             assert_eq!(graph.prerequisites(expert_id), [advanced_id]);
-            assert!(!graph.required().contains(&expert_id));
+            assert!(Goal::ALL
+                .into_iter()
+                .all(|goal| !graph.required(goal).contains(&expert_id)));
             assert_eq!(optional_slug(advanced_id), Some(*advanced));
             assert_eq!(optional_slug(expert_id), Some(*expert));
         }
@@ -141,11 +193,25 @@ mod tests {
         let graph = Graph::load().unwrap();
         let expected: BTreeSet<_> = CURRICULUM
             .iter()
+            .filter(|(_, slug)| *slug != "cli")
             .map(|(id, _)| *id)
             .chain(TRANSFERABLE)
             .collect();
-        assert_eq!(graph.required(), expected);
+        assert_eq!(graph.required(Goal::Api), expected);
         assert_eq!(graph.prerequisites(10008), [10005, 10003]);
         assert_eq!(graph.prerequisites(10009), [10008, 10007]);
+    }
+
+    #[test]
+    fn fundamentals_and_cli_have_distinct_paths() {
+        let graph = Graph::load().unwrap();
+        assert_eq!(
+            graph.required(Goal::Fundamentals),
+            BTreeSet::from([10001, 10002, 10003, 10006, 10007])
+        );
+        assert_eq!(
+            graph.required(Goal::Cli),
+            BTreeSet::from([10001, 10002, 10003, 10004, 10006])
+        );
     }
 }

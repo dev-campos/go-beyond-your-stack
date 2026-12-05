@@ -79,6 +79,15 @@ fn main() {
             reading: "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html",
             questions: &QUESTIONS,
         },
+        "cli" => Material {
+            explanation: r#"<p>A command-line tool receives values as arguments after its name. With Cargo, the first <code>--</code> separates Cargo's options from values passed to the program. Quotes keep a title with spaces together as one argument.</p>
+                <pre><code>cargo run --example task_cli -- "Read chapter one"</code></pre>
+                <p><code>std::env::args().nth(1)</code> reads the first user argument. Index zero is typically the program name. Rust returns <code>Some(title)</code> if a title was passed and <code>None</code> otherwise. Use <code>println!</code> for normal output and <code>eprintln!</code> for a usage error. An unsuccessful exit code tells other programs that the invocation failed.</p>
+                <p>Try the command in the <code>learner</code> directory, then try it without a title. Predict which stream receives a message and whether the command succeeds. You can also reason through the example without running it.</p>"#,
+            walkthrough: "Separate Cargo's options from arguments after --. Check how many user arguments are present, then follow the matching output and exit status.",
+            reading: "https://doc.rust-lang.org/std/env/fn.args.html",
+            questions: &CLI_QUESTIONS,
+        },
         _ => return advanced::material(slug),
     })
 }
@@ -121,7 +130,7 @@ pub struct Lesson<'a> {
     pub minutes: u16,
 }
 
-pub const LESSONS: [Lesson; 8] = [
+pub const LESSONS: [Lesson; 9] = [
     Lesson {
         slug: "setup",
         group: "Rust fundamentals",
@@ -171,6 +180,14 @@ pub const LESSONS: [Lesson; 8] = [
         minutes: 15,
     },
     Lesson {
+        slug: "cli",
+        group: "Build the CLI",
+        title: "Read command-line arguments",
+        outcome: "Accept a task title and report missing input with a usage message.",
+        level: Level::Basic,
+        minutes: 20,
+    },
+    Lesson {
         slug: "create",
         group: "Build the API",
         title: "Create a task",
@@ -195,6 +212,37 @@ pub struct Question<'a> {
     pub correct: usize,
     pub explanation: &'a str,
 }
+
+const CLI_QUESTIONS: [Question; 4] = [
+    Question {
+        code: "cargo run --example task_cli -- \"Read chapter one\"",
+        prompt: "What does the program receive as its first user argument?",
+        options: ["Read chapter one as one argument.", "task_cli as the title.", "Read, chapter, and one as three arguments."],
+        correct: 0,
+        explanation: "The separator passes everything after it to the program. The quotes group the title into one shell argument.",
+    },
+    Question {
+        code: "cargo run --example task_cli\n\nlet title = std::env::args().nth(1);",
+        prompt: "What is title if the command has no user arguments?",
+        options: ["Some(\"task_cli\").", "None.", "Some of an empty string."],
+        correct: 1,
+        explanation: "Index zero represents the program invocation. There is no argument at index one, so nth returns None.",
+    },
+    Question {
+        code: "eprintln!(\"Usage: task_cli <title>\");\nreturn std::process::ExitCode::FAILURE;",
+        prompt: "What does this branch tell a user or script?",
+        options: ["It prints an ordinary result to stdout and succeeds.", "It runs silently and succeeds.", "It writes usage to stderr and reports failure."],
+        correct: 2,
+        explanation: "The usage message goes to stderr. The failure exit code lets the caller detect an unsuccessful invocation.",
+    },
+    Question {
+        code: "cargo run --example task_cli -- \"Buy milk\"\n\nprintln!(\"Task: {title}\");",
+        prompt: "Assuming the title passes validation, what does the program print?",
+        options: ["Task: Buy milk", "Usage: task_cli <title>", "Task: Buy"],
+        correct: 0,
+        explanation: "The shell passes the quoted title as one argument. The program formats the full value into the normal output.",
+    },
+];
 
 const SETUP_QUESTIONS: [Question; 4] = [
     Question {

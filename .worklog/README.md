@@ -29,7 +29,6 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 
 ### D2. Design for resumable 20-minute sessions
 
-- **When** Spec discussion.
 - **Context** Practice previously took about an hour. The challenge suggested a session that fits before standup and survives a missed day.
 - **Options considered** Hour-long lessons or short sessions with saved checkpoints.
 - **Choice** Teach one outcome at a time, open each lesson with a brief explanation, and resume at a saved checkpoint. Keep concept questions available while learners are away from their development machine or troubleshooting setup.
@@ -40,7 +39,6 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 
 ### D3. Gate completion with online and offline feedback
 
-- **When** Spec discussion.
 - **Context** Completion should reflect understanding during tutor outages as well as normal use.
 - **Options considered** Self-reported completion, running learner code in the app, or tutor assessment with locally graded questions.
 - **Choice** Explain each miss. After three misses, provide a walkthrough and a fourth question. If the learner misses the fourth offline, recommend focused reading and leave the session open. Online, offer targeted coaching.
@@ -172,7 +170,6 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 
 ### D15. Pair practice with runnable examples and targeted references
 
-- **When** Browser iteration after the main path.
 - **Context** Learners need to try examples and understand compiler output even before installing Rust.
 - **Options considered** Embed a terminal, link to the official Rust Playground, or leave all hands-on work in the learner project.
 - **Choice** Open authored fundamentals in the Playground. Add contextual docs and prepared electives. Use the live tutor for personalized diagnostic help.
@@ -183,7 +180,6 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 
 ### D16. Keep each lesson focused on one outcome
 
-- **When** Browser iteration after the main path.
 - **Context** Learners may need a short introduction or want to study the same subject in more depth.
 - **Options considered** Fixed core and elective lessons, or alternate lengths for one lesson.
 - **Choice** Keep the basic Cargo lesson in the core path. Add separate elective lessons on targets and workspaces, each with its own estimate and checkpoint. Prerequisites guide learners without locking the lessons.
@@ -195,5 +191,9 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 ### D17. Offer independent levels across the course
 
 - **Choice** Give each core subject a Basic lesson and two prepared electives with separate checkpoints. For generated electives, the learner chooses the level and the tutor estimates duration from the content.
-- **Why** Level describes the assumed knowledge and the depth of practice. The estimate describes the work and can overlap across levels.
-- **Commits** See the `Decision: D17` trailer.
+- **Commits** `712273d`.
+
+### D18. Let each profile choose a learning goal
+- **Choice** Resolve fundamentals, CLI, and API paths from separate graph targets. Keep progress on shared lessons when the profile changes goals.
+- **Agent role** The builder identified goal selection as part of the rubric. The agent wired the selector to the graph, skill profile, roadmap, and tutor.
+- **Commits** See the `Decision: D18` trailer.

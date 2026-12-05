@@ -1,6 +1,6 @@
 use super::{escape, field, page, provider, redirect, tutor_button, tutor_online, Verdict};
 use super::{
-    graph::{optional_skills, optional_slug, Graph, TRANSFERABLE},
+    graph::{optional_skills, optional_slug, Goal, Graph, TRANSFERABLE},
     Result,
 };
 use rusqlite::{params, Connection, OptionalExtension};
@@ -21,6 +21,10 @@ pub fn init(db: &Connection) -> Result<()> {
         "CREATE TABLE IF NOT EXISTS learner_details (
              profile_id INTEGER PRIMARY KEY REFERENCES profiles(id),
              stack TEXT NOT NULL, experience TEXT NOT NULL
+         );
+         CREATE TABLE IF NOT EXISTS learner_goals (
+             profile_id INTEGER PRIMARY KEY REFERENCES profiles(id),
+             target TEXT NOT NULL
          );
          CREATE TABLE IF NOT EXISTS learner_skills (
              profile_id INTEGER NOT NULL REFERENCES profiles(id),
@@ -64,16 +68,61 @@ pub fn home_stack(db: &Connection, id: i64) -> Result<Option<String>> {
         .filter(|stack| !stack.is_empty()))
 }
 
+pub fn learning_goal(db: &Connection, id: i64) -> Result<Goal> {
+    let value: Option<String> = db
+        .query_row(
+            "SELECT target FROM learner_goals WHERE profile_id=?1",
+            [id],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(value.as_deref().and_then(Goal::parse).unwrap_or_default())
+}
+
+pub fn save_goal(db: &Connection, id: i64, goal: Goal) -> Result<()> {
+    db.execute(
+        "INSERT INTO learner_goals(profile_id,target) VALUES (?1,?2)
+         ON CONFLICT(profile_id) DO UPDATE SET target=excluded.target",
+        params![id, goal.value()],
+    )?;
+    Ok(())
+}
+
+pub fn goal_field(selected: Goal) -> String {
+    let mut select =
+        String::from("<label for='goal'>Learning goal</label><select id='goal' name='goal'>");
+    for goal in Goal::ALL {
+        let selected = if goal.value() == selected.value() {
+            " selected"
+        } else {
+            ""
+        };
+        select.push_str(&format!(
+            "<option value='{}'{selected}>{}</option>",
+            goal.value(),
+            goal.title()
+        ));
+    }
+    select.push_str("</select>");
+    select
+}
+
 pub fn save(db: &Connection, id: i64, form: &[(String, String)]) -> Result<ResponseBox> {
     let stack: String = field(form, "stack").trim().chars().take(80).collect();
     let experience: String = field(form, "experience").trim().chars().take(280).collect();
     let tx = db.unchecked_transaction()?;
+    if let Some(goal) = Goal::parse(field(form, "goal")) {
+        save_goal(&tx, id, goal)?;
+    }
     tx.execute(
         "INSERT INTO learner_details VALUES (?1,?2,?3) ON CONFLICT(profile_id)
                 DO UPDATE SET stack=excluded.stack, experience=excluded.experience",
         params![id, stack, experience],
     )?;
-    for skill in TRANSFERABLE {
+    for skill in TRANSFERABLE
+        .into_iter()
+        .chain(super::graph::CURRICULUM.map(|(skill, _)| skill))
+    {
         if let Ok(level @ 0..=2) = field(form, &format!("level-{skill}")).parse::<u8>() {
             tx.execute(
                 "INSERT INTO learner_skills(profile_id,skill,level) VALUES (?1,?2,?3)
@@ -91,7 +140,7 @@ pub fn save(db: &Connection, id: i64, form: &[(String, String)]) -> Result<Respo
 pub fn edit(db: &Connection, id: i64, form: &[(String, String)]) -> Result<ResponseBox> {
     let graph = Graph::load()?;
     if let Ok(skill) = field(form, "skill").parse::<u32>() {
-        let required = graph.required().contains(&skill);
+        let required = graph.required(learning_goal(db, id)?).contains(&skill);
         let optional = optional_slug(skill).is_some();
         let edit = match (field(form, "edit"), required, optional) {
             ("remove", true, _) => Some(-1i8),
@@ -116,7 +165,9 @@ pub fn goal(id: i64) -> String {
 
 pub fn gaps(db: &Connection, id: i64) -> Result<ResponseBox> {
     let graph = Graph::load()?;
+    let selected = learning_goal(db, id)?;
     let states = skills(db, id)?;
+    let required = graph.required(selected);
     let (stack, experience): (String, String) = db
         .query_row(
             "SELECT stack,experience FROM learner_details WHERE profile_id=?1",
@@ -126,10 +177,14 @@ pub fn gaps(db: &Connection, id: i64) -> Result<ResponseBox> {
         .optional()?
         .unwrap_or_default();
     let mut levels = String::new();
-    for skill in TRANSFERABLE {
+    for skill in TRANSFERABLE
+        .into_iter()
+        .chain(super::graph::CURRICULUM.map(|(skill, _)| skill))
+        .filter(|skill| required.contains(skill))
+    {
         let level = states.get(&skill).map_or(0, |state| state.level);
         levels.push_str(&format!(
-            "<label for='level-{skill}'>{}</label><select id='level-{skill}' name='level-{skill}'>",
+            "<div><label for='level-{skill}'>{}</label><select id='level-{skill}' name='level-{skill}'>",
             graph.name(skill)
         ));
         for (value, label) in ["New to it", "Some experience", "Can do it independently"]
@@ -145,10 +200,9 @@ pub fn gaps(db: &Connection, id: i64) -> Result<ResponseBox> {
                 "<option value='{value}'{selected}>{label}</option>"
             ));
         }
-        levels.push_str("</select>");
+        levels.push_str("</select></div>");
     }
     let mut gaps = String::new();
-    let required = graph.required();
     for skill in required.iter().copied().chain(optional_skills()) {
         let state = states.get(&skill);
         let completed =
@@ -169,9 +223,9 @@ pub fn gaps(db: &Connection, id: i64) -> Result<ResponseBox> {
                 _ => ("Gap", "remove", "Remove from path"),
             };
         let reason = if optional {
-            "Extra practice for this project.".to_owned()
-        } else if skill == 10009 {
-            "The final step of the to-do API goal.".to_owned()
+            "Additional practice.".to_owned()
+        } else if selected.targets().contains(&skill) {
+            "Milestone for your selected goal.".to_owned()
         } else {
             let dependents = required
                 .iter()
@@ -191,13 +245,16 @@ pub fn gaps(db: &Connection, id: i64) -> Result<ResponseBox> {
             <button class='mode-toggle'>{action_label}</button></form></li>", graph.name(skill)));
     }
     Ok(page(200, "Profile and gaps", format!("{}<section class='intro'><h1>Profile and gaps</h1>
-        <p>Your goal is to build a Rust to-do API.</p></section>
-        <section class='panel narrow'><h2>What you already know</h2><form method='post'>
+        <p>{}</p></section>
+        <section class='panel narrow'><h2>Your learning profile</h2><form method='post'>
+        {}
+        <p>Changing your goal keeps your completed lessons and skill edits.</p>
         <label for='stack'>Home stack</label><input id='stack' name='stack' maxlength='80' value='{}' placeholder='TypeScript and Node.js'>
         <label for='experience'>Experience</label><textarea id='experience' name='experience' maxlength='280'>{}</textarea>
-        {levels}<button>Save profile</button></form></section>
+        <p>Record your current skill levels. Passing a lesson's check marks that Rust skill complete.</p>
+        <div class='skill-levels'>{levels}</div><button>Save profile</button></form></section>
         <section class='panel' id='skill-gaps'><h2>Skill gaps and additions</h2><ul class='gap-list'>{gaps}</ul></section>",
-        goal(id), escape(&stack), escape(&experience))))
+        goal(id), selected.description(), goal_field(selected), escape(&stack), escape(&experience))))
 }
 
 const WEB_CHECKS: [[(&str, [&str; 3]); 3]; 3] = [

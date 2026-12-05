@@ -1,4 +1,4 @@
-# Learn Rust by building a to-do API
+# Rust Roadmap practice project
 
 Install Rust and Cargo with [Rustup](https://rustup.rs/). On Windows, the MSVC toolchain needs Visual Studio Build Tools with the Desktop development with C++ workload.
 
@@ -11,6 +11,15 @@ cargo run
 ```
 
 The starter prints `Hello, Rust!`. Change the text in `src/main.rs` and run it again. You can work through the browser lessons without running the starter.
+
+## Try the command-line tool
+
+```text
+cargo run --example task_cli -- "Read a Rust lesson"
+cargo run --example task_cli
+```
+
+The first command prints the task title. The second prints a usage message to standard error and returns a failure status.
 
 ## Build up to the API
 
