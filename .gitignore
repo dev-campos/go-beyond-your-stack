@@ -1,0 +1,7 @@
+/target/
+/.roadmap.json
+/.roadmap.sqlite3*
+/SPEC.local.md
+/.env
+/.env.*
+!/.env.example

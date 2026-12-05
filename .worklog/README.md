@@ -1,80 +1,160 @@
 # Work log
 
-Record the decisions that shaped your solution, and why you made them. Pick real choices you had to weigh, not every small step. Judges and reviewers read this alongside your code, demo and agent files.
+## About the build
 
-Keep it short: a few lines per field is enough. Don't put your name or other personal details in this file.
+| Item | Decision |
+| --- | --- |
+| Stack | Rust |
+| Interface | Browser UI served by Rust. Exploratory CLI prototype. |
+| Coding agent | Codex. Model to record for submission. |
+| Tutor LLM | Groq, `openai/gpt-oss-20b`. The prototype returned live ownership feedback. |
+| Extensions | Pending. |
 
-## Linking decisions to your git history
+## Linking decisions to Git
 
-Every decision must be traceable in your commits. Follow these three rules:
-
-1. **Give each decision an ID**: `D1`, `D2`, `D3`, and so on, in the order you make them.
-2. **Log it when you make it.** Add the entry to this file in the same commit as the first code that carries the decision out, or in an earlier commit. Don't write the log at the end.
-3. **Tag every commit that carries the decision out** with a trailer on the last line of the commit message:
-
-   ```
-   Add retry wrapper for outbound HTTP calls
-
-   Decision: D4
-   ```
-
-   A commit that carries out more than one decision gets one trailer line per decision.
-
-Don't squash, rebase or force-push your history, because that removes the link between this log and your code.
-
-Check your links before you submit:
-
-```
-git log --grep="Decision: D4" --oneline
-git log --oneline -- .worklog/README.md
-```
-
-The first command should list the commits for that decision. The second should show this file growing over the five days, not appearing in one commit at the end.
-
-## About your build
-
-| | |
-|---|---|
-| Stack you built in | |
-| Interface (API, CLI, UI, other) | |
-| Coding agent(s) and model(s) | |
-| LLM used in the agent feature | |
-| Extensions built, if any | |
+Record each decision by the first commit that implements it. Use one `Decision: Dn` trailer per applicable decision and fill in short commit hashes as they land. Verify with `git log --grep="Decision: Dn" --oneline`. Preserve history without squashing, rebasing, or force-pushing.
 
 ## Decisions
 
-Copy the block below once per decision.
+### D1. Keep planning independent of tutor calls
 
-### D1. Title of the decision
+- **When** Day 1.
+- **Context** Predictable gap edits and progress during provider outages.
+- **Options considered** LLM-generated plans or deterministic planning from the starter graph.
+- **Choice** Use the graph for planning and give the tutor only the current exercise and relevant learner context.
+- **Why** Progress works offline. The tutor personalizes feedback on a real answer.
+- **Agent role** The builder redirected the agent from code review toward selective context loading and the Practice teaching loop.
+- **Commits** Pending.
+- **Looking back** The CLI prototype passed a simulated outage and returned live Groq feedback. Its opening sentence misread the learner's answer even though it explained the move correctly. Check feedback accuracy before using it to grade completion.
 
-- **When:** day 1, 2, 3, 4 or 5
-- **Area:** for example architecture, data, testing, tooling, interface, agent setup
-- **Context:** what problem or question you faced
-- **Options considered:** the alternatives you weighed, at least two
-- **Choice:** what you went with
-- **Why:** the reasons, including trade-offs you accepted
-- **Agent's role:** what you asked your coding agent to do here, and where you steered, corrected or overruled it
-- **Commits:** short hashes of the commits tagged `Decision: D1`, filled in as you go
-- **Looking back:** would you decide the same way? What would you change with more time?
+### D2. Design for resumable 20-minute sessions
 
----
+- **When** Spec discussion.
+- **Context** Practice previously took about an hour. The challenge suggested a session that fits before standup and survives a missed day.
+- **Options considered** Hour-long lessons or short sessions with saved checkpoints.
+- **Choice** Teach one outcome at a time, open each lesson with a brief explanation, and resume at a saved checkpoint. Keep concept questions available while learners are away from their development machine or troubleshooting setup.
+- **Why** A learner can make progress in short blocks without replaying a lesson after a break.
+- **Agent role** The builder chose the 20-minute challenge prompt and kept the Practice sequence.
+- **Commits** Pending.
+- **Looking back** Time the first complete lesson with a Rust beginner.
 
-### Example
+### D3. Gate completion with online and offline feedback
 
-*Delete this example before you submit.*
+- **When** Spec discussion.
+- **Context** Completion should reflect understanding during tutor outages as well as normal use.
+- **Options considered** Self-reported completion, running learner code in the app, or tutor assessment with locally graded questions.
+- **Choice** Explain each miss. After three misses, provide a walkthrough and a fourth question. If the learner misses the fourth offline, recommend focused reading and leave the session open. Online, offer targeted coaching.
+- **Why** The learner gets useful feedback in both modes without an in-app code runner.
+- **Agent role** The builder rejected self-confirmation and specified the retry and remediation sequence.
+- **Commits** Pending.
+- **Looking back** Verify interrupted requests preserve the checkpoint and consume no graded attempt.
 
-### D1. Use one shared formatter config instead of editor defaults
+### D4. Advise on prerequisites without locking lessons
 
-- **When:** day 1
-- **Area:** tooling
-- **Context:** files written by the agent and by me were formatted differently, which made diffs noisy.
-- **Options considered:** rely on editor defaults; add a formatter with a config file in the repo.
-- **Choice:** a formatter with a config file, run before every commit.
-- **Why:** clean diffs make the agent's changes easier to review. Trade-off: one extra setup step.
-- **Agent's role:** I asked the agent to add the config and reformat the repo, then checked that only whitespace changed.
-- **Commits:** `a1b2c3d`, `e4f5a6b`
-- **Looking back:** same choice. I'd set it up before the first commit next time.
+- **When** Spec discussion.
+- **Context** Learners may get stuck on one branch and be ready for another.
+- **Options considered** Strict sequencing or a branching roadmap with recommendations.
+- **Choice** Keep lessons open, show unmet prerequisites, and preserve paused checkpoints.
+- **Why** Learners can use their time on another topic while they work through a difficult concept.
+- **Agent role** The builder corrected the initial sequence-based proposal and separated navigation from assessment.
+- **Commits** Pending.
+- **Looking back** Verify that learners can return to a paused prerequisite after trying a dependent lesson.
 
-## Anything else
+### D5. Show confirmed carryovers on the roadmap
 
-Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
+- **When** Spec discussion.
+- **Context** Home-stack experience may transfer, but a tool name does not establish a specific skill.
+- **Options considered** Infer from the profile, require placement before showing the roadmap, or offer optional guided placement afterward.
+- **Choice** Show the roadmap first. Start beginners with an explanation, learners with some experience with a question, and independent learners with several placement questions. Use short answers online and multiple choice offline. Mark confirmed carryovers on visible cards.
+- **Why** Learners can start immediately and initiate a carryover check from a relevant card when it helps.
+- **Agent role** The builder chose visible carryover cards and requested online guidance with an offline question set.
+- **Commits** Pending.
+- **Looking back** Check that confirming carryover updates gaps while preserving the distinction from gate completion.
+
+### D6. Use grouped cards and dedicated lesson pages
+
+- **When** Spec discussion.
+- **Context** The demo needs readable progress and enough space for code and tutor feedback.
+- **Options considered** CLI or browser. For the browser, node graph or grouped cards, and modals or dedicated pages.
+- **Choice** Use the browser as the only learning interface. Serve grouped roadmap cards from Rust and give placement and each lesson a dedicated page with the same conversation panel. Lead with the last unfinished session or the next recommended lesson.
+- **Why** The roadmap stays easy to scan, while the lesson has room for code and conversation.
+- **Agent role** The agent prototyped a CLI. The builder chose a visual layer, grouped cards, and dedicated pages.
+- **Commits** Pending.
+- **Looking back** Verify that refreshing either page restores the right conversation and checkpoint.
+
+### D7. Practice in a standalone Cargo project
+
+- **When** Spec discussion.
+- **Context** A TypeScript and Node.js developer needs practice with the real Rust toolchain.
+- **Options considered** In-browser code execution or a standalone local project. A novel capstone or a familiar to-do API.
+- **Choice** Offer a bare-bones Cargo project and setup guide as optional hands-on practice. Increase exercise complexity toward an in-memory to-do API. Let learners complete the path in the browser by passing comprehension gates.
+- **Why** Learners practice installing and running Rust in a familiar problem domain.
+- **Agent role** The builder chose the standalone project and asked for increasing complexity as the learner progresses.
+- **Commits** Pending.
+- **Looking back** Verify setup in a clean environment and check the capstone timing.
+
+### D8. Persist local learner profiles in SQLite
+
+- **When** Spec discussion.
+- **Context** Learners need their conversations, attempts, and progress to survive restarts.
+- **Options considered** A local JSON file, an embedded SQLite database, or a local Postgres server.
+- **Choice** Store multiple local profiles in SQLite. Learners enter a display name to start the default roadmap and select an existing profile to return. Keep curriculum in versioned files and defer authentication.
+- **Why** SQLite can save a graded attempt and its progress update together. A local profile picker supports multiple learners without a separate database server or account setup.
+- **Agent role** The builder raised Postgres, confirmed SQLite, then proposed multiple named local profiles for the prototype.
+- **Commits** Pending.
+- **Looking back** Verify that switching profiles keeps conversations and progress independent and that restarting restores the selected profile's checkpoint.
+
+### D9. Ship one authored path in the browser
+
+- **When** Spec discussion.
+- **Context** The build needs a complete learning experience with a browser interface, durable progress, and live and offline tutor flows.
+- **Options considered** Author both a Rust API path and a Rust CLI path, or complete one to-do API path with an editable roadmap.
+- **Choice** Ship the to-do API path. Demonstrate path changes through gap edits and confirmed carryovers.
+- **Why** One complete path gives learners a usable project and leaves time to verify progress and tutor behavior end to end.
+- **Agent role** The builder prioritized a complete browser experience with SQLite and a working tutor and agreed to cut the second path.
+- **Commits** Pending.
+- **Looking back** Verify every core capability against the one path.
+
+### D10. Let learners ask the tutor to go deeper
+
+- **When** Spec discussion.
+- **Context** A short core path should leave room for learners who want more practice or have questions beyond the authored lessons.
+- **Options considered** Limit the tutor to guided lessons, add generated sections to the roadmap, or let learners save follow-up topics for chat.
+- **Choice** Author six to eight core sessions. The tutor can provide optional explanations, examples, and questions. Learners can save and reopen related topics in chat.
+- **Why** Learners can deepen their understanding while the core path stays short and usable offline.
+- **Agent role** The builder confirmed the short curriculum and added the requirement for deeper practice and new topics.
+- **Commits** Pending.
+- **Looking back** Verify that optional tutor exchanges preserve the learner's current checkpoint.
+
+### D11. Offer custom skill packets alongside the core path
+
+- **When** Spec discussion.
+- **Context** Some learners want niche skills beyond the authored to-do API path.
+- **Options considered** Catalog-only skill additions or a prepared catalog plus tutor-generated custom packets.
+- **Choice** Offer a prepared catalog in either mode and custom packet generation when the tutor is online. Save accepted packets with local setup instructions, graded questions, and persistent progress. Keep extra skills separate from the core path.
+- **Why** Learners can explore a specific interest and resume it offline without expanding the required curriculum for everyone.
+- **Agent role** The builder asked for complete packets for custom skills online and a prefilled set offline.
+- **Commits** Pending.
+- **Looking back** Verify that a saved packet can be reopened and completed offline, and that failed generation preserves the typed topic.
+
+### D12. Map the Rust course onto the starter graph
+
+- **When** Spec finalization.
+- **Context** The starter graph has reusable web skills and no Rust nodes. Several Rust topics can be learned in parallel.
+- **Options considered** Follow the starter format as a single chain, or preserve the starter graph and add course-specific prerequisite links.
+- **Choice** Extend the starter graph with eight Rust lesson skills. Use API, REST API, and JSON for transferable knowledge. Store additional prerequisite links in course metadata.
+- **Why** The learning path can branch after the fundamentals and keeps prior web experience visible without assuming it covers Rust-specific skills.
+- **Agent role** The builder approved the lessons. The agent inspected the starter graph and proposed the IDs and dependencies.
+- **Commits** Pending.
+- **Looking back** Verify reachability, carryovers, and retained checkpoints when gaps change.
+
+### D13. Build one browser lesson first
+
+- **When** First browser prototype.
+- **Context** The learner needs a browser preview early enough to try the course and give feedback.
+- **Options considered** Implement the entire course first, or build one lesson through the browser, SQLite, and an offline completion gate.
+- **Choice** Render the roadmap from Rust with a local HTTP server, support named profiles, and make ownership the first interactive lesson.
+- **Why** One working lesson lets the builder evaluate the UI and retry flow before writing the rest of the curriculum.
+- **Agent role** The builder asked to see the basic setup before iterating. The agent chose the initial styling and server-side forms.
+- **Commits** Pending.
+- **Looking back** The builder found ownership too advanced as an entry point and asked for feedback on the original question. The next slice starts with Cargo, functions, and `println!`, locks submitted answers for review, and validates live and offline grading in the browser.

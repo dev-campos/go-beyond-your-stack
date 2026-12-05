@@ -1,0 +1,7 @@
+[
+  {"id": 10001, "name": "Rust basics", "parent_id": null},
+  {"id": 10002, "name": "Ownership and borrowing", "parent_id": 10001},
+  {"id": 10003, "name": "Result and error handling", "parent_id": 10002},
+  {"id": 10004, "name": "Rust command-line applications", "parent_id": 10003},
+  {"id": 10005, "name": "Rust HTTP services", "parent_id": 10003}
+]

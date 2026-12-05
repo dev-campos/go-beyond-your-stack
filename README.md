@@ -73,3 +73,28 @@ Submit using the challenge page in the Proxify Hackathons app, **before Wed 9 De
 - Your first commit comes after kick-off. Public templates, generators, libraries, plugins, and skills are fine; your own earlier code isn't, unless it's a public plugin or skill you wrote that other people already use.
 - Build in one of the stacks that was assigned based on your distance tier. Solutions built in a different stack are discarded.
 - Deadline: Wed 9 Dec, 09:00 CET.
+## Run Rust Roadmap locally
+
+Rust Roadmap is a local browser app for learning the Rust skills used to build a to-do API. The browser prototype includes named profiles, the eight-session roadmap, and three interactive fundamentals lessons. Each lesson supports written tutor checks or offline multiple choice. Install Rust and Cargo, then run this command from the repository root.
+
+```text
+cargo run
+```
+
+Open <http://127.0.0.1:3000>. The app creates `.roadmap.sqlite3` for local profiles and progress. Windows builds require a C compiler for the bundled SQLite library. Use the MSVC Rust toolchain with Visual Studio Build Tools and the Desktop development with C++ workload.
+
+### Exploratory CLI
+
+The earlier CLI is still available for trying the graph and the live tutor.
+
+```text
+cargo run --bin rust-roadmap -- goal api
+cargo run --bin rust-roadmap -- gaps
+cargo run --bin rust-roadmap -- practice 10002 "I think assignment copies the string."
+```
+
+### Enable the learning agent
+
+Copy `.env.example` to `.env`, then set `LLM_API_KEY`, `LLM_MODEL`, and `LLM_CHAT_URL` for your provider. The tutor uses an OpenAI-compatible Chat Completions endpoint. You can also supply these settings as environment variables.
+
+The tutor sends the current skill, goal, exercise, and prediction to the configured endpoint. Keys and learner data stay out of Git through the ignore rules for `.env` and `.roadmap.json`. Without configuration, or when the request fails, Practice saves the prediction and presents a built-in self-check. Run the same Practice command without an answer to reopen the saved attempt.

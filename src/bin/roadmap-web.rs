@@ -1,0 +1,452 @@
+#[path = "../web/course.rs"]
+mod course;
+#[path = "../provider.rs"]
+mod provider;
+
+use course::{material, Lesson, Material, LESSONS};
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::Deserialize;
+use serde_json::json;
+use std::{env, error::Error, io::Read};
+use tiny_http::{Header, Method, Request, Response, ResponseBox, Server};
+
+type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
+
+fn main() -> Result<()> {
+    dotenvy::dotenv().ok();
+    let database = env::var("ROADMAP_DB").unwrap_or_else(|_| ".roadmap.sqlite3".into());
+    let port = env::var("ROADMAP_PORT").unwrap_or_else(|_| "3000".into());
+    let db = Connection::open(database)?;
+    db.execute_batch(
+        "PRAGMA foreign_keys = ON;
+         CREATE TABLE IF NOT EXISTS profiles (
+             id INTEGER PRIMARY KEY, name TEXT NOT NULL
+         );
+         CREATE TABLE IF NOT EXISTS last_profile (
+             slot INTEGER PRIMARY KEY CHECK(slot = 1),
+             profile_id INTEGER NOT NULL REFERENCES profiles(id)
+         );
+         CREATE TABLE IF NOT EXISTS attempts (
+             profile_id INTEGER NOT NULL REFERENCES profiles(id),
+             question INTEGER NOT NULL,
+             answer INTEGER NOT NULL,
+             passed INTEGER NOT NULL,
+             attempted_on TEXT NOT NULL DEFAULT (date('now', 'localtime')),
+             graded_on TEXT NOT NULL DEFAULT (date('now', 'localtime')),
+             PRIMARY KEY (profile_id, attempted_on, question)
+         );
+         CREATE TABLE IF NOT EXISTS lesson_attempts (
+             profile_id INTEGER NOT NULL REFERENCES profiles(id),
+             lesson TEXT NOT NULL,
+             question INTEGER NOT NULL,
+             selected INTEGER,
+             written TEXT,
+             feedback TEXT,
+             passed INTEGER NOT NULL,
+             round TEXT NOT NULL,
+             graded_on TEXT NOT NULL DEFAULT (date('now', 'localtime')),
+             PRIMARY KEY (profile_id, lesson, round, question)
+         );
+         CREATE TABLE IF NOT EXISTS tutor_fallbacks (
+             profile_id INTEGER NOT NULL REFERENCES profiles(id),
+             lesson TEXT NOT NULL,
+             question INTEGER NOT NULL,
+             round TEXT NOT NULL,
+             written TEXT NOT NULL,
+             PRIMARY KEY (profile_id, lesson, round, question)
+         );
+         INSERT OR IGNORE INTO lesson_attempts
+             (profile_id, lesson, question, selected, passed, round, graded_on)
+             SELECT profile_id, 'ownership', question, answer, passed, attempted_on, graded_on
+             FROM attempts;",
+    )?;
+    let server = Server::http(format!("127.0.0.1:{port}"))?;
+    println!("Rust Roadmap is running at http://{}", server.server_addr());
+    for mut request in server.incoming_requests() {
+        let response = match route(&db, &mut request) {
+            Ok(response) => response,
+            Err(error) => {
+                eprintln!("Request failed: {error}");
+                page(500, "Something went wrong", "<h1>Could not load this page</h1><a href='/'>Try again</a>".into())
+            }
+        };
+        if let Err(error) = request.respond(response) {
+            eprintln!("Could not send response: {error}");
+        }
+    }
+    Ok(())
+}
+
+fn route(db: &Connection, request: &mut Request) -> Result<ResponseBox> {
+    let (path, query) = request.url().split_once('?').unwrap_or((request.url(), ""));
+    let path = path.to_owned();
+    let question = url::form_urlencoded::parse(query.as_bytes())
+        .find_map(|(key, value)| (key == "question").then(|| value.parse::<usize>().ok()).flatten());
+    let parts: Vec<_> = path.split('/').collect();
+    match (request.method(), parts.as_slice()) {
+        (Method::Get, ["", "style.css"]) => Ok(Response::from_string(include_str!("../web/style.css"))
+            .with_header(header("Content-Type", "text/css; charset=utf-8")).boxed()),
+        (Method::Get, ["", ""]) => {
+            let last: Option<i64> = db.query_row(
+                "SELECT profile_id FROM last_profile WHERE slot = 1", [], |row| row.get(0),
+            ).optional()?;
+            Ok(match last {
+                Some(id) => redirect(&format!("/profiles/{id}")),
+                None => profiles(db, "")?,
+            })
+        }
+        (Method::Get, ["", "profiles"]) => profiles(db, ""),
+        (Method::Post, ["", "profiles"]) => {
+            let form = read_form(request)?;
+            let name = form.iter().find(|(key, _)| key == "name")
+                .map(|(_, value)| value.trim()).unwrap_or_default();
+            if name.is_empty() || name.chars().count() > 60 {
+                return profiles(db, "<p class='notice'>Enter a name between 1 and 60 characters.</p>");
+            }
+            db.execute("INSERT INTO profiles(name) VALUES (?1)", [name])?;
+            Ok(redirect(&format!("/profiles/{}", db.last_insert_rowid())))
+        }
+        (method, ["", "profiles", profile, rest @ ..]) => {
+            let method = method.clone();
+            let Some((id, name)) = find_profile(db, profile)? else {
+                return Ok(not_found());
+            };
+            match (method, rest) {
+                (Method::Get, []) => {
+                    db.execute("INSERT INTO last_profile VALUES (1, ?1)
+                                ON CONFLICT(slot) DO UPDATE SET profile_id = excluded.profile_id", [id])?;
+                    roadmap(db, id, &name)
+                }
+                (Method::Get, ["lessons", lesson]) => {
+                    match LESSONS.iter().find(|entry| entry.slug == *lesson) {
+                        Some(lesson) => practice(db, id, lesson, question),
+                        None => Ok(not_found()),
+                    }
+                }
+                (Method::Post, ["lessons", slug]) => {
+                    match material(slug) {
+                        Some(material) => submit_answer(db, id, slug, &material, request),
+                        None => Ok(not_found()),
+                    }
+                }
+                _ => Ok(not_found()),
+            }
+        }
+        _ => Ok(not_found()),
+    }
+}
+
+fn find_profile(db: &Connection, profile: &str) -> Result<Option<(i64, String)>> {
+    let Ok(id) = profile.parse::<i64>() else {
+        return Ok(None);
+    };
+    Ok(db.query_row("SELECT id, name FROM profiles WHERE id = ?1", [id], |row| {
+        Ok((row.get(0)?, row.get(1)?))
+    }).optional()?)
+}
+
+fn profiles(db: &Connection, feedback: &str) -> Result<ResponseBox> {
+    let mut query = db.prepare("SELECT id, name FROM profiles ORDER BY id")?;
+    let rows = query.query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)))?;
+    let mut links = String::new();
+    for row in rows {
+        let (id, name) = row?;
+        links.push_str(&format!("<li><a href='/profiles/{id}'>{}</a></li>", escape(&name)));
+    }
+    let existing = if links.is_empty() {
+        String::new()
+    } else {
+        format!("<h2>Local profiles</h2><ul class='profiles'>{links}</ul>")
+    };
+    Ok(page(200, "Choose a profile", format!(
+        "<section class='intro narrow'><p class='eyebrow'>TypeScript / Node.js → Rust</p>
+         <h1>Learn Rust in<br>20-minute sessions.</h1>
+         <p>Work toward a small to-do API, one concept at a time.</p></section>
+         <section class='panel narrow'>{existing}<h2>Start a profile</h2>{feedback}
+         <form method='post' action='/profiles'><label for='name'>Display name</label>
+         <input id='name' name='name' maxlength='60' required autocomplete='nickname'>
+         <button>Open roadmap</button></form></section>"
+    )))
+}
+
+struct Attempt {
+    selected: Option<u8>,
+    written: Option<String>,
+    feedback: Option<String>,
+    passed: bool,
+    round: String,
+}
+
+fn attempts(db: &Connection, id: i64, lesson: &str) -> Result<Vec<Attempt>> {
+    let mut query = db.prepare(
+        "WITH last_round AS (
+             SELECT round, COUNT(*) AS questions, MAX(passed) AS passed, MAX(graded_on) AS last_grade
+             FROM lesson_attempts WHERE profile_id = ?1 AND lesson = ?2 GROUP BY round
+             ORDER BY round DESC LIMIT 1
+         )
+         SELECT selected, written, feedback, lesson_attempts.passed, round
+         FROM lesson_attempts JOIN last_round USING (round)
+         WHERE profile_id = ?1 AND lesson = ?2
+           AND (last_round.passed = 1 OR questions < 4 OR last_grade = date('now', 'localtime'))
+         ORDER BY question",
+    )?;
+    let rows = query.query_map(params![id, lesson], |row| {
+        Ok(Attempt {
+            selected: row.get(0)?,
+            written: row.get(1)?,
+            feedback: row.get(2)?,
+            passed: row.get(3)?,
+            round: row.get(4)?,
+        })
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+fn round(db: &Connection, previous: &[Attempt]) -> Result<String> {
+    match previous.first() {
+        Some(attempt) => Ok(attempt.round.clone()),
+        None => Ok(db.query_row("SELECT date('now', 'localtime')", [], |row| row.get(0))?),
+    }
+}
+
+fn fallback(db: &Connection, id: i64, slug: &str, round: &str, index: usize) -> Result<Option<String>> {
+    Ok(db.query_row(
+        "SELECT written FROM tutor_fallbacks WHERE profile_id = ?1 AND lesson = ?2 AND round = ?3 AND question = ?4",
+        params![id, slug, round, index as u8], |row| row.get(0),
+    ).optional()?)
+}
+
+#[derive(Deserialize)]
+struct Verdict {
+    passed: bool,
+    feedback: String,
+}
+
+fn submit_answer(db: &Connection, id: i64, slug: &str, material: &Material, request: &mut Request) -> Result<ResponseBox> {
+    let path = format!("/profiles/{id}/lessons/{slug}");
+    let form = read_form(request)?;
+    let previous = attempts(db, id, slug)?;
+    let index = previous.len();
+    let round = round(db, &previous)?;
+    let Some(question) = material.questions.get(index) else {
+        return Ok(redirect(&path));
+    };
+    if previous.iter().any(|attempt| attempt.passed)
+        || number(&form, "question") != Some(index)
+        || field(&form, "round") != round
+    {
+        return Ok(redirect(&path));
+    }
+
+    let written = field(&form, "written").trim();
+    let saved_fallback = fallback(db, id, slug, &round, index)?;
+    let (selected, written, reply, passed) = if let Some(answer @ 0..=2) = number(&form, "answer") {
+        (Some(answer as u8), saved_fallback, None, answer == question.correct)
+    } else if provider::configured() && saved_fallback.is_none()
+        && !written.is_empty() && written.chars().count() <= 600
+    {
+        let instructions = include_str!("../../tutor/practice.md")
+            .split_once("## Browser answer grading").expect("grading instructions").1;
+        let verdict = provider::reply(instructions, json!({
+            "response_format": "graded answer",
+            "code": question.code,
+            "question": question.prompt,
+            "expected_answer": question.options[question.correct],
+            "explanation": question.explanation,
+            "learner_answer": written
+        }))
+        .and_then(|reply| serde_json::from_str::<Verdict>(&reply).ok())
+        .filter(|verdict| !verdict.feedback.trim().is_empty());
+        let Some(verdict) = verdict else {
+            db.execute("INSERT INTO tutor_fallbacks VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![id, slug, index as u8, round, written])?;
+            return Ok(redirect(&format!("{path}?question={index}#practice")));
+        };
+        (None, Some(written.to_owned()), Some(verdict.feedback), verdict.passed)
+    } else {
+        return Ok(redirect(&path));
+    };
+    db.execute("INSERT INTO lesson_attempts
+                (profile_id, lesson, question, selected, written, feedback, passed, round)
+                VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        params![id, slug, index as u8, selected, written, reply, passed, round])?;
+    Ok(redirect(&format!("{path}?question={index}#practice")))
+}
+
+fn roadmap(db: &Connection, id: i64, name: &str) -> Result<ResponseBox> {
+    let mut progress = Vec::new();
+    for lesson in &LESSONS {
+        if material(lesson.slug).is_some() {
+            progress.push((lesson.slug, attempts(db, id, lesson.slug)?));
+        }
+    }
+    let recommendation = progress.iter()
+        .find(|(_, answers)| !answers.iter().any(|answer| answer.passed));
+    let lead = if let Some((slug, answers)) = recommendation {
+        let lesson = LESSONS.iter().find(|lesson| lesson.slug == *slug).expect("known lesson");
+        let action = if answers.is_empty() { "Start lesson" } else { "Resume lesson" };
+        format!("<section class='resume'><div><p class='eyebrow'>Recommended · {} min</p>
+                 <h2>{}</h2><p>{}</p></div><a class='button' href='/profiles/{id}/lessons/{slug}'>{action} →</a></section>",
+                lesson.minutes, lesson.title, lesson.outcome)
+    } else {
+        "<section class='resume'><div><h2>Fundamentals complete</h2><p>You can revisit your answers below.</p></div></section>".into()
+    };
+    let mut cards = String::new();
+    for group in ["Rust fundamentals", "Build the API"] {
+        cards.push_str(&format!("<section class='group'><h2>{group}</h2><div class='cards'>"));
+        for lesson in LESSONS.iter().filter(|lesson| lesson.group == group) {
+            let state = match progress.iter().find(|(slug, _)| *slug == lesson.slug) {
+                Some((_, answers)) if answers.iter().any(|answer| answer.passed) => "Completed",
+                Some((_, answers)) if answers.is_empty() => "Ready to try",
+                Some(_) => "In progress",
+                None => "Preview",
+            };
+            cards.push_str(&format!(
+                "<a class='card {}' href='/profiles/{id}/lessons/{}'><div class='card-meta'>
+                 <span>{state}</span><span>{} min</span></div><h3>{}</h3><p>{}</p></a>",
+                if recommendation.is_some_and(|(slug, _)| *slug == lesson.slug) { "active" } else { "" },
+                lesson.slug, lesson.minutes, lesson.title, lesson.outcome
+            ));
+        }
+        cards.push_str("</div></section>");
+    }
+    Ok(page(200, "Your roadmap", format!(
+        "<div class='profile'><span>{}</span><a href='/profiles'>Switch profile</a></div>
+         <section class='intro'><p class='eyebrow'>TypeScript / Node.js → Rust</p><h1>Build a Rust to-do API.</h1>
+         <p>Learn the language in short sessions. Build the project locally whenever you’re ready.</p></section>
+         {lead}{cards}",
+        escape(name)
+    )))
+}
+
+fn practice(db: &Connection, id: i64, lesson: &Lesson, requested: Option<usize>) -> Result<ResponseBox> {
+    let mut content = format!(
+        "<a class='back' href='/profiles/{id}'>← Back to roadmap</a>
+         <section class='intro narrow'><p class='eyebrow'>{} · {} min</p><h1>{}</h1><p>{}</p></section>",
+        lesson.group, lesson.minutes, lesson.title, lesson.outcome
+    );
+    if let Some(prerequisite) = lesson.prerequisite {
+        content.push_str(&format!("<p class='notice narrow'>Suggested prerequisite: {prerequisite}. You can continue here.</p>"));
+    }
+    let Some(material) = material(lesson.slug) else {
+        content.push_str("<section class='panel narrow'><h2>Lesson preview</h2><p>Start with the fundamentals lessons to practice in this build.</p></section>");
+        return Ok(page(200, lesson.title, content));
+    };
+    content.push_str(&format!("<section class='panel narrow'><h2>How it works</h2>{}</section>", material.explanation));
+    let path = format!("/profiles/{id}/lessons/{}", lesson.slug);
+    let previous = attempts(db, id, lesson.slug)?;
+    let completed = previous.iter().any(|attempt| attempt.passed);
+    let last_step = if completed || previous.len() == material.questions.len() {
+        previous.len() - 1
+    } else {
+        previous.len()
+    };
+    let step = requested.unwrap_or(last_step).min(last_step);
+    let question = &material.questions[step];
+    let answered = previous.get(step);
+    content.push_str("<section id='practice' class='panel narrow'><p class='eyebrow'>Practice</p>");
+    content.push_str(&format!("<h2>Question {}</h2><pre><code>{}</code></pre><p class='prompt'>{}</p>",
+        step + 1, escape(question.code), escape(question.prompt)));
+    if let Some(answer) = answered {
+        let (class, result) = if answer.passed { ("correct", "Correct") } else { ("incorrect", "Incorrect") };
+        let selected = answer.selected.map(|selected| question.options[usize::from(selected)])
+            .or(answer.written.as_deref()).unwrap_or_default();
+        content.push_str(&format!(
+            "<div class='feedback {class}'><h3>{result}</h3><p><strong>Your answer</strong> {}</p>
+             <p><strong>Expected answer</strong> {}</p><p>{}</p>",
+            escape(selected), escape(question.options[question.correct]), escape(question.explanation)));
+        if let Some(feedback) = &answer.feedback {
+            content.push_str(&format!("<p class='tutor-feedback'><strong>Tutor feedback</strong> {}</p>", escape(feedback)));
+        }
+        if answer.selected.is_some() {
+            if let Some(written) = &answer.written {
+                content.push_str(&format!("<p><strong>Earlier written answer</strong> {}</p>", escape(written)));
+            }
+        }
+        content.push_str("</div>");
+        if answer.passed {
+            content.push_str("<p><strong>Lesson complete.</strong> You can review your submitted answers.</p>");
+        } else if step + 1 == material.questions.len() {
+            content.push_str(&format!("<p><strong>Try again tomorrow.</strong> Read the <a href='{}'>related Rust Book section</a> before returning.</p>", material.reading));
+        }
+    } else {
+        if step == 3 {
+            content.push_str(&format!("<p class='notice'>{}</p>", material.walkthrough));
+        }
+        let round = round(db, &previous)?;
+        let saved_fallback = fallback(db, id, lesson.slug, &round, step)?;
+        content.push_str(&format!("<form method='post' action='{path}'><input type='hidden' name='question' value='{step}'>
+            <input type='hidden' name='round' value='{round}'>"));
+        if provider::configured() && saved_fallback.is_none() {
+            content.push_str("<label for='written'>Your answer · Tutor check</label>
+                <textarea id='written' name='written' rows='4' maxlength='600' required></textarea>");
+        } else {
+            if let Some(written) = saved_fallback {
+                content.push_str(&format!("<div class='notice'><p>The tutor could not grade your answer. It is saved. Choose an answer below to continue offline.</p><p>{}</p></div>", escape(&written)));
+            }
+            content.push_str("<fieldset><legend>Choose one answer · Offline check</legend>");
+            for (number, option) in question.options.iter().enumerate() {
+                content.push_str(&format!("<label class='choice'><input type='radio' name='answer' value='{number}' required>{}</label>", escape(option)));
+            }
+            content.push_str("</fieldset>");
+        }
+        content.push_str("<button>Check answer</button></form>");
+    }
+    content.push_str("<nav class='question-nav' aria-label='Question navigation'>");
+    if let Some(back) = step.checked_sub(1) {
+        content.push_str(&format!("<a href='{path}?question={back}#practice'>← Previous question</a>"));
+    }
+    if step < last_step {
+        content.push_str(&format!("<a class='button' href='{path}?question={}#practice'>Next question →</a>", step + 1));
+    }
+    content.push_str("</nav>");
+    content.push_str("</section>");
+    Ok(page(200, lesson.title, content))
+}
+
+fn read_form(request: &mut Request) -> Result<Vec<(String, String)>> {
+    let mut body = Vec::new();
+    request.as_reader().take(4097).read_to_end(&mut body)?;
+    if body.len() > 4096 {
+        return Ok(Vec::new());
+    }
+    Ok(url::form_urlencoded::parse(&body).into_owned().collect())
+}
+
+fn number(form: &[(String, String)], field: &str) -> Option<usize> {
+    self::field(form, field).parse().ok()
+}
+
+fn field<'a>(form: &'a [(String, String)], name: &str) -> &'a str {
+    form.iter().find(|(key, _)| key == name).map(|(_, value)| value.as_str()).unwrap_or_default()
+}
+
+fn escape(value: &str) -> String {
+    value.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+        .replace('"', "&quot;").replace('\'', "&#39;")
+}
+
+fn header(name: &str, value: &str) -> Header {
+    Header::from_bytes(name, value).expect("valid response header")
+}
+
+fn redirect(path: &str) -> ResponseBox {
+    Response::empty(303).with_header(header("Location", path)).boxed()
+}
+
+fn not_found() -> ResponseBox {
+    page(404, "Page unavailable", "<h1>Page unavailable</h1><a href='/'>Back to roadmap</a>".into())
+}
+
+fn page(status: u16, title: &str, content: String) -> ResponseBox {
+    Response::from_string(format!(
+        "<!doctype html><html lang='en'><meta charset='utf-8'>
+         <meta name='viewport' content='width=device-width, initial-scale=1'>
+         <title>{title} · Rust Roadmap</title><link rel='stylesheet' href='/style.css'>
+         <header><div class='shell'><a class='brand' href='/'>Rust Roadmap</a></div></header>
+         <main class='shell'>{content}</main></html>"
+    )).with_status_code(status)
+        .with_header(header("Content-Type", "text/html; charset=utf-8"))
+        .with_header(header("Cache-Control", "no-store"))
+        .boxed()
+}
