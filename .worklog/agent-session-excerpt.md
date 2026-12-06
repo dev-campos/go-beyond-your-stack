@@ -37,3 +37,21 @@ The builder caught a false negative caused by a missing comma in a correct
 prediction. The agent revised the rubric to grade semantic understanding and
 verified that Groq accepts the original wording. The learner can ask the tutor
 to recheck a saved answer.
+
+## Goal selection
+
+> Then yeah we need to add that selection and a few goals and adjust the base curriculum to it
+
+The builder identified that the profile needed a selectable goal. The agent
+added fundamentals, a command-line tool, and a to-do API. Each resolves its
+own requirements in the skill graph. Switching goals keeps shared progress.
+
+## Final review
+
+> use all pieces of the cluster that you can not just references
+
+The agent adapted the review workflow to a local Rust and SQLite project.
+Browser regression tests reproduced input loss, missing tutor context, and
+a failed repeat save. A separate pass over the fixes caught a follow-up
+opened before a lesson restart that could be sent with the wrong question.
+The final tests cover the original question and attempt.

@@ -224,13 +224,14 @@ pub fn preview(db: &Connection, id: i64, packet_id: i64) -> Result<ResponseBox> 
 }
 
 pub fn save(db: &Connection, id: i64, packet_id: i64) -> Result<ResponseBox> {
-    if get(db, id, packet_id, false)?.is_none() {
+    if get(db, id, packet_id, false)?.is_some() {
+        db.execute(
+            "UPDATE optional_packets SET saved=1 WHERE id=?1 AND profile_id=?2",
+            params![packet_id, id],
+        )?;
+    } else if get(db, id, packet_id, true)?.is_none() {
         return Ok(super::not_found());
     }
-    db.execute(
-        "UPDATE optional_packets SET saved=1 WHERE id=?1 AND profile_id=?2",
-        params![packet_id, id],
-    )?;
     Ok(redirect(&format!(
         "/profiles/{id}/lessons/custom-{packet_id}"
     )))

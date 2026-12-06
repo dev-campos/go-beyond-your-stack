@@ -1,0 +1,338 @@
+use serde_json::{json, Value};
+use std::{
+    fs,
+    io::{BufRead, BufReader},
+    path::PathBuf,
+    process::{Child, Command, Stdio},
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc, Mutex,
+    },
+    thread,
+    time::Duration,
+};
+use tiny_http::{Response, Server};
+
+struct App {
+    child: Child,
+    directory: PathBuf,
+    base: String,
+    client: ureq::Agent,
+}
+
+impl App {
+    fn start(tutor: Option<&Tutor>) -> Self {
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let directory = std::env::temp_dir().join(format!(
+            "rust-roadmap-test-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir(&directory).unwrap();
+        let mut child = Command::new(env!("CARGO_BIN_EXE_roadmap-web"))
+            .current_dir(&directory)
+            .env("ROADMAP_PORT", "0")
+            .env("ROADMAP_DB", directory.join("test.sqlite3"))
+            .env("LLM_API_KEY", tutor.map_or("", |_| "test-key"))
+            .env("LLM_MODEL", "test-model")
+            .env("LLM_CHAT_URL", tutor.map_or("", |mock| mock.url.as_str()))
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut startup = String::new();
+        BufReader::new(child.stdout.take().unwrap())
+            .read_line(&mut startup)
+            .unwrap();
+        let base = startup
+            .split_once("http://")
+            .map(|(_, addr)| format!("http://{}", addr.trim()))
+            .expect("app printed its listening address");
+        Self {
+            child,
+            directory,
+            base,
+            client: ureq::AgentBuilder::new()
+                .redirects(0)
+                .timeout(Duration::from_secs(5))
+                .build(),
+        }
+    }
+
+    fn get(&self, path: &str) -> String {
+        let response = self
+            .client
+            .get(&format!("{}{path}", self.base))
+            .call()
+            .unwrap();
+        assert_eq!(response.status(), 200);
+        response.into_string().unwrap()
+    }
+
+    fn post(&self, path: &str, form: &[(&str, &str)]) -> ureq::Response {
+        let encoded: String = url::form_urlencoded::Serializer::new(String::new())
+            .extend_pairs(form)
+            .finish();
+        match self
+            .client
+            .post(&format!("{}{path}", self.base))
+            .set("Content-Type", "application/x-www-form-urlencoded")
+            .send_string(&encoded)
+        {
+            Ok(response) | Err(ureq::Error::Status(_, response)) => response,
+            Err(error) => panic!("{error}"),
+        }
+    }
+
+    fn redirect(&self, path: &str, form: &[(&str, &str)]) -> String {
+        let response = self.post(path, form);
+        assert_eq!(response.status(), 303);
+        response.header("Location").unwrap().to_owned()
+    }
+
+    fn profile(&self) -> String {
+        self.redirect("/profiles", &[("name", "Test learner"), ("goal", "api")])
+    }
+}
+
+impl Drop for App {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        let _ = fs::remove_dir_all(&self.directory);
+    }
+}
+
+struct Tutor {
+    url: String,
+    requests: Arc<Mutex<Vec<Value>>>,
+    server: Arc<Server>,
+    worker: Option<thread::JoinHandle<()>>,
+}
+
+impl Tutor {
+    fn start() -> Self {
+        let server = Arc::new(Server::http("127.0.0.1:0").unwrap());
+        let url = format!("http://{}", server.server_addr());
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let captured = Arc::clone(&requests);
+        let listener = Arc::clone(&server);
+        let worker = thread::spawn(move || {
+            while let Ok(mut request) = listener.recv() {
+                let body: Value = serde_json::from_reader(request.as_reader()).unwrap();
+                let context: Value =
+                    serde_json::from_str(body["messages"][1]["content"].as_str().unwrap()).unwrap();
+                let reply = match context["response_format"].as_str() {
+                    Some("lesson packet") => json!({
+                        "title": "Iterators", "objective": "Read the item in the iterator",
+                        "estimated_minutes": 40, "explanation": "Read each item in order.",
+                        "setup": "Create a Cargo project.", "exercise": "Print the first item.",
+                        "questions": (1..=4).map(|n| json!({
+                            "code": format!("let value = {n};"), "prompt": "What is value?",
+                            "options": [n.to_string(), "none".to_owned(), "false".to_owned()],
+                            "correct": 0, "explanation": "The assignment gives value its contents."
+                        })).collect::<Vec<_>>()
+                    })
+                    .to_string(),
+                    Some(_) => {
+                        json!({"passed":context["learner_answer"] == "A correct answer","feedback":"Look at the printed line."}).to_string()
+                    }
+                    None => "Compare your answer with the example.".into(),
+                };
+                captured.lock().unwrap().push(context);
+                let response = json!({"choices":[{"message":{"content":reply}}]});
+                request
+                    .respond(Response::from_string(response.to_string()))
+                    .unwrap();
+            }
+        });
+        Self {
+            url,
+            requests,
+            server,
+            worker: Some(worker),
+        }
+    }
+}
+
+impl Drop for Tutor {
+    fn drop(&mut self) {
+        self.server.unblock();
+        if let Some(worker) = self.worker.take() {
+            worker.join().unwrap();
+        }
+    }
+}
+
+fn round(page: &str) -> &str {
+    page.split_once("name='round' value='")
+        .unwrap()
+        .1
+        .split('\'')
+        .next()
+        .unwrap()
+}
+
+#[test]
+fn valid_unicode_placement_submits_and_oversized_profile_save_keeps_existing_experience() {
+    let tutor = Tutor::start();
+    let app = App::start(Some(&tutor));
+    let profile = app.profile();
+    let gaps = format!("{profile}/gaps");
+    app.redirect(
+        &gaps,
+        &[("experience", "Existing experience"), ("level-377", "2")],
+    );
+    let answer = "学".repeat(300);
+    let page = app
+        .post(
+            &format!("{profile}/placement/377"),
+            &[
+                ("mode", "written"),
+                ("answer-0", &answer),
+                ("answer-1", &answer),
+                ("answer-2", &answer),
+            ],
+        )
+        .into_string()
+        .unwrap();
+    assert!(page.contains("Look at the printed line."));
+    assert!(page.contains(&answer));
+    app.redirect(
+        &format!("{profile}/lessons/setup/tutor-mode"),
+        &[("mode", "offline")],
+    );
+    let offline = app
+        .post(
+            &format!("{profile}/placement/377"),
+            &[
+                ("mode", "written"),
+                ("answer-0", &answer),
+                ("answer-1", &answer),
+                ("answer-2", &answer),
+            ],
+        )
+        .into_string()
+        .unwrap();
+    assert!(offline.contains(&answer));
+    assert!(offline.contains("type='radio'"));
+    assert_eq!(tutor.requests.lock().unwrap().len(), 1);
+    let response = app.post(&gaps, &[("experience", &"x".repeat(17000))]);
+    assert_eq!(response.status(), 413);
+    assert!(app.get(&gaps).contains("Existing experience"));
+}
+
+#[test]
+fn switching_offline_keeps_a_written_answer_submitted_from_an_older_tab() {
+    let tutor = Tutor::start();
+    let app = App::start(Some(&tutor));
+    let profile = app.profile();
+    let lesson = format!("{profile}/lessons/setup");
+    let earlier = app.get(&lesson);
+    app.redirect(&format!("{lesson}/tutor-mode"), &[("mode", "offline")]);
+    let at_question = app.redirect(
+        &lesson,
+        &[
+            ("question", "0"),
+            ("round", round(&earlier)),
+            ("written", "Ready comes from println."),
+        ],
+    );
+    let fallback = app.get(at_question.split('#').next().unwrap());
+    assert!(fallback.contains("Ready comes from println."));
+    assert!(fallback.contains("Choose one answer"));
+    assert!(tutor.requests.lock().unwrap().is_empty());
+}
+
+#[test]
+fn follow_up_uses_the_viewed_answer_and_offers_help_after_a_failed_live_round() {
+    let tutor = Tutor::start();
+    let app = App::start(Some(&tutor));
+    let lesson = format!("{}/lessons/setup", app.profile());
+    for step in 0..4 {
+        let page = app.get(&lesson);
+        app.redirect(
+            &lesson,
+            &[
+                ("question", &step.to_string()),
+                ("round", round(&page)),
+                ("written", &format!("My guess {step}")),
+            ],
+        );
+    }
+    let page = app.get(&lesson);
+    assert!(page.contains("Work through this with the tutor"));
+    app.redirect(
+        &format!("{lesson}/ask"),
+        &[("question", "1"), ("message", "Why was my answer wrong?")],
+    );
+    let requests = tutor.requests.lock().unwrap();
+    assert_eq!(
+        requests.last().unwrap()["exercise"]["attempt"]["answer"],
+        "My guess 1"
+    );
+    assert_eq!(
+        requests.last().unwrap()["exercise"]["attempt"]["passed"],
+        false
+    );
+    assert_eq!(
+        requests.last().unwrap()["exercise"]["attempt"]["feedback"],
+        "Look at the printed line."
+    );
+    assert!(!requests
+        .last()
+        .unwrap()
+        .to_string()
+        .contains("Test learner"));
+}
+
+#[test]
+fn follow_up_from_an_older_tab_coaches_the_original_round_after_restart() {
+    let tutor = Tutor::start();
+    let app = App::start(Some(&tutor));
+    let lesson = format!("{}/lessons/setup", app.profile());
+    let initial = app.get(&lesson);
+    let original_round = round(&initial);
+    for (index, written) in ["First guess", "Second guess", "A correct answer"]
+        .into_iter()
+        .enumerate()
+    {
+        app.redirect(
+            &lesson,
+            &[
+                ("question", &index.to_string()),
+                ("round", original_round),
+                ("written", written),
+            ],
+        );
+    }
+    app.redirect(&format!("{lesson}/restart"), &[("round", original_round)]);
+    app.redirect(
+        &format!("{lesson}/ask"),
+        &[
+            ("question", "1"),
+            ("round", original_round),
+            ("message", "Why was this wrong?"),
+        ],
+    );
+    let requests = tutor.requests.lock().unwrap();
+    assert_eq!(
+        requests.last().unwrap()["exercise"]["attempt"]["answer"],
+        "Second guess"
+    );
+    assert_eq!(
+        requests.last().unwrap()["exercise"]["attempt"]["passed"],
+        false
+    );
+}
+
+#[test]
+fn saving_a_packet_twice_returns_the_same_lesson_only_to_its_owner() {
+    let tutor = Tutor::start();
+    let app = App::start(Some(&tutor));
+    let owner = app.profile();
+    let other = app.profile();
+    let draft = app.redirect(&format!("{owner}/optional"), &[("topic", "iterators")]);
+    let lesson = app.redirect(&draft, &[]);
+    assert_eq!(app.redirect(&draft, &[]), lesson);
+    assert_eq!(app.post(&draft.replace(&owner, &other), &[]).status(), 404);
+}

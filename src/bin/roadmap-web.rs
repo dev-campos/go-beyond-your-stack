@@ -92,6 +92,11 @@ fn main() -> Result<()> {
     for mut request in server.incoming_requests() {
         let response = match route(&db, &mut request) {
             Ok(response) => response,
+            Err(error) if error.is::<FormTooLarge>() => page(
+                413,
+                "Form too large",
+                "<h1>This form is too large</h1><p>Go back and shorten your answer or profile text.</p>".into(),
+            ),
             Err(error) => {
                 eprintln!("Request failed: {error}");
                 page(
@@ -374,6 +379,34 @@ struct Attempt {
     round: String,
 }
 
+impl Attempt {
+    fn read(row: &rusqlite::Row<'_>) -> rusqlite::Result<Self> {
+        Ok(Self {
+            selected: row.get(0)?,
+            written: row.get(1)?,
+            feedback: row.get(2)?,
+            passed: row.get(3)?,
+            round: row.get(4)?,
+        })
+    }
+
+    fn answer_text<'a>(&'a self, question: &'a Question<'_>) -> &'a str {
+        self.selected
+            .and_then(|selected| question.options.get(usize::from(selected)).copied())
+            .or(self.written.as_deref())
+            .unwrap_or_default()
+    }
+}
+
+fn last_question(attempts: &[Attempt], total: usize) -> usize {
+    let count = attempts.len();
+    if count >= total || attempts.iter().any(|attempt| attempt.passed) {
+        count.saturating_sub(1).min(total.saturating_sub(1))
+    } else {
+        count
+    }
+}
+
 fn attempts(db: &Connection, id: i64, lesson: &str) -> Result<Vec<Attempt>> {
     let mut query = db.prepare(
         "WITH last_round AS (
@@ -390,16 +423,25 @@ fn attempts(db: &Connection, id: i64, lesson: &str) -> Result<Vec<Attempt>> {
            AND (last_round.passed = 1 OR questions < 4 OR last_grade = date('now', 'localtime'))
          ORDER BY question",
     )?;
-    let rows = query.query_map(params![id, lesson], |row| {
-        Ok(Attempt {
-            selected: row.get(0)?,
-            written: row.get(1)?,
-            feedback: row.get(2)?,
-            passed: row.get(3)?,
-            round: row.get(4)?,
-        })
-    })?;
+    let rows = query.query_map(params![id, lesson], Attempt::read)?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+fn attempt_in_round(
+    db: &Connection,
+    id: i64,
+    lesson: &str,
+    round: &str,
+    question: usize,
+) -> Result<Option<Attempt>> {
+    Ok(db
+        .query_row(
+            "SELECT selected, written, feedback, passed, round FROM lesson_attempts
+         WHERE profile_id=?1 AND lesson=?2 AND round=?3 AND question=?4",
+            params![id, lesson, round, question as u8],
+            Attempt::read,
+        )
+        .optional()?)
 }
 
 fn round(db: &Connection, id: i64, lesson: &str, previous: &[Attempt]) -> Result<String> {
@@ -548,10 +590,11 @@ fn submit_answer(
             None,
             answer == question.correct,
         )
-    } else if online && !written.is_empty() && written.chars().count() <= 600 {
-        let Some(verdict) = grade_answer(question, written) else {
+    } else if !written.is_empty() && written.chars().count() <= 600 {
+        let verdict = online.then(|| grade_answer(question, written)).flatten();
+        let Some(verdict) = verdict else {
             db.execute(
-                "INSERT INTO tutor_fallbacks VALUES (?1, ?2, ?3, ?4, ?5)",
+                "INSERT OR IGNORE INTO tutor_fallbacks VALUES (?1, ?2, ?3, ?4, ?5)",
                 params![id, slug, index as u8, round, written],
             )?;
             return Ok(redirect(&format!("{path}?question={index}#practice")));
@@ -770,11 +813,7 @@ fn practice(
     );
     let previous = attempts(db, id, lesson.slug)?;
     let completed = previous.iter().any(|attempt| attempt.passed);
-    let last_step = if completed || previous.len() == material.questions.len() {
-        previous.len() - 1
-    } else {
-        previous.len()
-    };
+    let last_step = last_question(&previous, material.questions.len());
     let step = requested.unwrap_or(last_step).min(last_step);
     let graph = graph::Graph::load()?;
     let states = profile::skills(db, id)?;
@@ -852,15 +891,10 @@ fn practice(
         } else {
             ("incorrect", "Incorrect")
         };
-        let selected = answer
-            .selected
-            .map(|selected| question.options[usize::from(selected)])
-            .or(answer.written.as_deref())
-            .unwrap_or_default();
         content
             .push_str(&format!(
             "<div class='feedback {class}'><h3>{result}</h3><p><strong>Your answer</strong> {}</p>",
-            escape(selected)));
+            escape(answer.answer_text(question))));
         if let Some(feedback) = &answer.feedback {
             content.push_str(&format!(
                 "<div class='tutor-feedback'><h4>Tutor feedback</h4><p>{}</p></div>
@@ -896,7 +930,11 @@ fn practice(
                 "<p><strong>Lesson complete.</strong> You can review your submitted answers.</p>",
             );
         } else if step + 1 == material.questions.len() {
-            content.push_str(&format!("<p><strong>Try again tomorrow.</strong> Read the <a href='{}'>lesson reference</a> before returning.</p>", material.reading));
+            if online && answer.feedback.is_some() {
+                content.push_str("<p><a href='#tutor-follow-up'>Work through this with the tutor</a>, or return tomorrow for a fresh set of attempts.</p>");
+            } else {
+                content.push_str(&format!("<p><strong>Try again tomorrow.</strong> Read the <a href='{}'>lesson reference</a> before returning.</p>", material.reading));
+            }
         }
     } else {
         if step == 3 {
@@ -950,7 +988,7 @@ fn practice(
     }
     content.push_str("</nav>");
     content.push_str("</section>");
-    content.push_str(&follow_up::panel(db, id, lesson.slug, step)?);
+    content.push_str(&follow_up::panel(db, id, lesson.slug, step, &round)?);
     if let Some((subject, slugs)) = course::depth::TRACKS
         .iter()
         .find(|(_, slugs)| slugs.contains(&lesson.slug) && slugs.len() == 3)
@@ -966,11 +1004,26 @@ fn tutor_button(label: &str, class: &str) -> String {
          <span data-tutor-label>{label}</span></button><span class='sr-only' role='status' data-tutor-status></span>")
 }
 
+#[derive(Debug)]
+struct FormTooLarge;
+
+impl std::fmt::Display for FormTooLarge {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("form exceeds the request size limit")
+    }
+}
+
+impl Error for FormTooLarge {}
+
 fn read_form(request: &mut Request) -> Result<Vec<(String, String)>> {
+    const MAX_FORM_BYTES: usize = 16 * 1024;
     let mut body = Vec::new();
-    request.as_reader().take(4097).read_to_end(&mut body)?;
-    if body.len() > 4096 {
-        return Ok(Vec::new());
+    request
+        .as_reader()
+        .take((MAX_FORM_BYTES + 1) as u64)
+        .read_to_end(&mut body)?;
+    if body.len() > MAX_FORM_BYTES {
+        return Err(FormTooLarge.into());
     }
     Ok(url::form_urlencoded::parse(&body).into_owned().collect())
 }

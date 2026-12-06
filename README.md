@@ -101,7 +101,7 @@ cargo run --bin rust-roadmap -- practice 10002 "I think assignment copies the st
 
 Copy `.env.example` to `.env`, then set `LLM_API_KEY`, `LLM_MODEL`, and `LLM_CHAT_URL` for your provider. The tutor uses an OpenAI-compatible Chat Completions endpoint. You can also supply these settings as environment variables.
 
-In the browser, the tutor receives the question, code, submitted answer, and home stack when available. The app stores profiles and progress locally. When the provider fails, the lesson preserves the written answer and switches to its prepared check. You can also switch modes manually in Practice.
+The app stores profiles and progress locally. When you ask the tutor to grade an answer, it sends the exercise, answer, and starting stack to the configured provider. Follow-up questions also send the current attempt and recent discussion. Tutor calls leave out your profile name and stored experience. When grading is unavailable, the lesson preserves your written answer and switches to its prepared check. You can also switch modes manually in Practice.
 
 **Optional practice** groups prepared lessons by subject and level. With the tutor online, pick a topic and level to generate a lesson with its own duration estimate. Saving the packet makes its examples and graded questions available offline.
 

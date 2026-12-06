@@ -1,6 +1,7 @@
 use super::course::{Lesson, Material};
 use super::{
-    escape, field, number, profile, provider, redirect, tutor_button, tutor_online, Result,
+    attempt_in_round, attempts, escape, field, number, profile, provider, redirect, tutor_button,
+    tutor_online, Result,
 };
 use rusqlite::{params, Connection};
 use serde_json::json;
@@ -47,15 +48,21 @@ pub fn ask(
     material: &Material<'_>,
     form: &[(String, String)],
 ) -> Result<ResponseBox> {
+    let slug = lesson.slug;
     let step = number(form, "question")
         .filter(|step| *step < material.questions.len())
         .unwrap_or(0);
-    let slug = lesson.slug;
     let path = format!("/profiles/{id}/lessons/{slug}?question={step}#tutor-follow-up");
     let question = field(form, "message").trim();
     if !tutor_online(db, id)? || question.is_empty() || question.chars().count() > 600 {
         return Ok(redirect(&path));
     }
+    let opened_round = field(form, "round");
+    let answer = if opened_round.is_empty() {
+        attempts(db, id, slug)?.into_iter().nth(step)
+    } else {
+        attempt_in_round(db, id, slug, opened_round, step)?
+    };
     let recent: Vec<_> = history(db, id, slug, 4)?
         .into_iter()
         .filter_map(|entry| {
@@ -70,6 +77,13 @@ pub fn ask(
     )?;
     let exchange = db.last_insert_rowid();
     let exercise = &material.questions[step];
+    let attempt = answer.as_ref().map(|attempt| {
+        json!({
+            "answer": attempt.answer_text(exercise),
+            "passed": attempt.passed,
+            "feedback": attempt.feedback.as_deref().unwrap_or(exercise.explanation)
+        })
+    });
     let reply = provider::reply(
         include_str!("../../tutor/follow-up.md"),
         json!({
@@ -79,7 +93,7 @@ pub fn ask(
             "learner_goal": profile::learning_goal(db, id)?.title(),
             "lesson_minutes": lesson.minutes,
             "level": lesson.level,
-            "exercise": {"code": exercise.code, "prompt": exercise.prompt},
+            "exercise": {"code": exercise.code, "prompt": exercise.prompt, "attempt": attempt},
             "recent_exchanges": recent,
             "question": question
         }),
@@ -94,7 +108,7 @@ pub fn ask(
     Ok(redirect(&path))
 }
 
-pub fn panel(db: &Connection, id: i64, slug: &str, step: usize) -> Result<String> {
+pub fn panel(db: &Connection, id: i64, slug: &str, step: usize, round: &str) -> Result<String> {
     let mut content =
         String::from("<section id='tutor-follow-up' class='panel narrow'><h2>Ask the tutor</h2>");
     for entry in history(db, id, slug, 12)? {
@@ -112,9 +126,11 @@ pub fn panel(db: &Connection, id: i64, slug: &str, step: usize) -> Result<String
     }
     if tutor_online(db, id)? {
         content.push_str(&format!("<form method='post' action='/profiles/{id}/lessons/{slug}/ask' data-tutor-request>
-            <input type='hidden' name='question' value='{step}'><label for='message'>Ask for an example, plan your time, or paste a compiler error.</label>
+            <input type='hidden' name='question' value='{step}'><input type='hidden' name='round' value='{}'>
+            <label for='message'>Ask for an example, plan your time, or paste a compiler error.</label>
+            <p>Your message, recent replies, and this question's answer go to your tutor provider.</p>
             <textarea id='message' name='message' rows='3' required maxlength='600'></textarea>{}</form>",
-            tutor_button("Ask tutor", "")));
+            escape(round), tutor_button("Ask tutor", "")));
     } else {
         content.push_str("<p>Switch the tutor online to ask another question. Saved replies are available offline.</p>");
     }

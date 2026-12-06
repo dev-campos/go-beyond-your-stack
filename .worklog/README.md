@@ -6,9 +6,9 @@
 | --- | --- |
 | Stack | Rust |
 | Interface | Browser UI served by Rust. Exploratory CLI prototype. |
-| Coding agent | Codex. Model to record for submission. |
+| Coding agent | Codex, `gpt-6.2-sol`. |
 | Tutor LLM | Groq, `openai/gpt-oss-20b`. The prototype returned live ownership feedback. |
-| Extensions | Pending. |
+| Extensions | Skill carryover checks, lesson tutor chat, generated offline packets, prepared electives by level, Rust references, and runnable Playground examples. |
 
 ## Linking decisions to Git
 
@@ -47,7 +47,6 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 
 ### D4. Advise on prerequisites without locking lessons
 
-- **When** Spec discussion.
 - **Context** Learners may get stuck on one branch and be ready for another.
 - **Options considered** Strict sequencing or a branching roadmap with recommendations.
 - **Choice** Keep lessons open, show unmet prerequisites, and preserve paused checkpoints.
@@ -58,7 +57,6 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 
 ### D5. Show confirmed carryovers on the roadmap
 
-- **When** Spec discussion.
 - **Context** Home-stack experience may transfer, but a tool name does not establish a specific skill.
 - **Options considered** Infer from the profile, require placement before showing the roadmap, or offer optional guided placement afterward.
 - **Choice** Show the roadmap first. Start beginners with an explanation, learners with some experience with a question, and independent learners with several placement questions. Use short answers online and multiple choice offline. Mark confirmed carryovers on visible cards.
@@ -69,7 +67,6 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 
 ### D6. Use grouped cards and dedicated lesson pages
 
-- **When** Spec discussion.
 - **Context** The demo needs readable progress and enough space for code and tutor feedback.
 - **Options considered** CLI or browser. For the browser, node graph or grouped cards, and modals or dedicated pages.
 - **Choice** Use the browser as the only learning interface. Serve grouped roadmap cards from Rust and give placement and each lesson a dedicated page with the same conversation panel. Lead with the last unfinished session or the next recommended lesson.
@@ -80,7 +77,6 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 
 ### D7. Practice in a standalone Cargo project
 
-- **When** Spec discussion.
 - **Context** A TypeScript and Node.js developer needs practice with the real Rust toolchain.
 - **Options considered** In-browser code execution or a standalone local project. A novel capstone or a familiar to-do API.
 - **Choice** Offer a bare-bones Cargo project and setup guide as optional hands-on practice. Increase exercise complexity toward an in-memory to-do API. Let learners complete the path in the browser by passing comprehension gates.
@@ -197,3 +193,7 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 
 ### D19. Focus v0 on the TypeScript and Node.js transition
 - **Choice** Use TypeScript and Node.js for lesson comparisons and tutor context. Add a starting-stack picker when more stacks have their own carryover rules and examples. See the `Decision: D19` trailer.
+
+### D20. Preserve learner work through failures and retries
+- **Choice** Reject oversized forms before writes, retain written answers when the tutor goes offline, anchor follow-ups to the viewed attempt, and make repeated packet saves return the existing lesson.
+- **Verification** Reproduced each issue through HTTP before fixing it. The Review Cluster re-review caught a stale-tab follow-up that now has its own regression test. See the `Decision: D20` trailer.

@@ -324,7 +324,7 @@ pub fn placement(
             )?;
             return Ok(redirect(&format!("/profiles/{id}")));
         }
-        if field(form, "mode") == "written" && online {
+        if field(form, "mode") == "written" {
             let answers: Vec<_> = (0..3)
                 .map(|n| field(form, &format!("answer-{n}")).trim())
                 .collect();
@@ -333,13 +333,13 @@ pub fn placement(
                 .all(|answer| !answer.is_empty() && answer.chars().count() <= 300)
             {
                 saved_answers = answers.clone();
-                let verdict = provider::reply("Assess prior knowledge of the given topic. Each answer must be semantically correct. Accept equivalent wording. Return JSON with passed (boolean) and feedback (string). Give specific guidance on any mistake.", json!({
+                let verdict = online.then(|| provider::reply("Assess prior knowledge of the given topic. Each answer must be semantically correct. Accept equivalent wording. Return JSON with passed (boolean) and feedback (string). Give specific guidance on any mistake.", json!({
                     "response_format": "placement verdict", "skill": graph.name(skill),
                     "home_stack": HOME_STACK,
                     "questions": WEB_CHECKS[index].iter().zip(answers).map(|((prompt, options), answer)| json!({
                         "question": prompt, "expected": options[0], "answer": answer,
                     })).collect::<Vec<_>>()
-                })).and_then(|text| serde_json::from_str::<Verdict>(&text).ok());
+                }))).flatten().and_then(|text| serde_json::from_str::<Verdict>(&text).ok());
                 if let Some(outcome) = verdict {
                     passed = outcome.passed;
                     feedback = outcome.feedback;
@@ -383,7 +383,7 @@ pub fn placement(
         for (n, (prompt, options)) in WEB_CHECKS[index].iter().enumerate() {
             content.push_str(&format!("<fieldset><legend>{}</legend>", escape(prompt)));
             if use_online {
-                content.push_str(&format!("<textarea name='answer-{n}' aria-label='Answer {}' maxlength='300' required></textarea>", n+1));
+                content.push_str(&format!("<textarea name='answer-{n}' aria-label='Answer {}' maxlength='300' required>{}</textarea>", n+1, escape(saved_answers.get(n).copied().unwrap_or_default())));
             } else {
                 if let Some(answer) = saved_answers.get(n) {
                     content.push_str(&format!("<p>Your written answer: {}</p>", escape(answer)));
