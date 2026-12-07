@@ -54,7 +54,7 @@ fn coach(
     attempt: &str,
 ) -> Option<String> {
     crate::provider::reply(
-        PracticeRubric::Cli.instructions(),
+        &PracticeRubric::Cli.instructions(),
         json!({
             "skill": name,
             "goal": profile.goal,

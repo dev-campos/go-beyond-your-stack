@@ -9,20 +9,26 @@ pub enum PracticeRubric {
 }
 
 impl PracticeRubric {
-    pub fn instructions(self) -> &'static str {
+    pub fn instructions(self) -> String {
+        self.extract(include_str!("../tutor/practice.md"))
+    }
+
+    fn extract(self, source: &str) -> String {
         let heading = match self {
-            Self::Cli => "## CLI coaching\n",
-            Self::Browser => "## Browser answer grading\n",
-            Self::Placement => "## Transferable skill placement\n",
+            Self::Cli => "## CLI coaching",
+            Self::Browser => "## Browser answer grading",
+            Self::Placement => "## Transferable skill placement",
         };
-        include_str!("../tutor/practice.md")
-            .split_once(heading)
-            .expect("practice rubric section exists")
-            .1
-            .split("\n## ")
-            .next()
-            .unwrap_or_default()
+        let mut lines = source.lines();
+        lines
+            .find(|line| *line == heading)
+            .expect("practice rubric section exists");
+        lines
+            .take_while(|line| !line.starts_with("## "))
+            .collect::<Vec<_>>()
+            .join("\n")
             .trim()
+            .to_owned()
     }
 }
 
@@ -41,5 +47,18 @@ mod tests {
         assert!(!browser.contains("Pass only if every answer"));
         assert!(placement.contains("Pass only if every answer"));
         assert!(!placement.contains("End with one small variation"));
+    }
+
+    #[test]
+    fn rubric_parsing_accepts_lf_and_crlf() {
+        let unix = include_str!("../tutor/practice.md").replace("\r\n", "\n");
+        let windows = unix.replace('\n', "\r\n");
+        for rubric in [
+            PracticeRubric::Cli,
+            PracticeRubric::Browser,
+            PracticeRubric::Placement,
+        ] {
+            assert_eq!(rubric.extract(&unix), rubric.extract(&windows));
+        }
     }
 }

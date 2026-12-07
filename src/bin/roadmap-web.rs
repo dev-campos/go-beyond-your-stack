@@ -506,7 +506,7 @@ struct Verdict {
 
 fn grade_answer(question: &Question, written: &str) -> Option<Verdict> {
     provider::reply(
-        PracticeRubric::Browser.instructions(),
+        &PracticeRubric::Browser.instructions(),
         json!({
             "response_format": "graded answer",
             "code": question.code,

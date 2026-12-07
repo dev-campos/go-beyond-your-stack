@@ -334,7 +334,7 @@ pub fn placement(
                 .all(|answer| !answer.is_empty() && answer.chars().count() <= 300)
             {
                 saved_answers = answers.clone();
-                let verdict = online.then(|| provider::reply(PracticeRubric::Placement.instructions(), json!({
+                let verdict = online.then(|| provider::reply(&PracticeRubric::Placement.instructions(), json!({
                     "response_format": "placement verdict", "skill": graph.name(skill),
                     "home_stack": HOME_STACK,
                     "questions": WEB_CHECKS[index].iter().zip(answers).map(|((prompt, options), answer)| json!({

@@ -196,4 +196,4 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 - **Verification** Reproduced each issue through HTTP before fixing it. The Review Cluster re-review caught a stale-tab follow-up that now has its own regression test. See the `Decision: D20` trailer.
 
 ### D21. Act on the built-in Codex review
-- **Choice** Keep unfinished transfer gaps visible before completion, resume pending offline checks across days, share goal resolution, and keep all tutor rubrics in one file. See the `Decision: D21` trailer.
+- **Choice** Keep unfinished transfer gaps visible before completion, resume pending offline checks across days, share goal resolution, and load separate tutor rubrics with either LF or CRLF line endings. See the `Decision: D21` trailer.
