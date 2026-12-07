@@ -23,3 +23,6 @@ for (const form of document.querySelectorAll("[data-tutor-request]")) {
         }
     });
 }
+
+const goalPicker = document.querySelector("[data-refresh-goal] select[name=goal]");
+goalPicker?.addEventListener("change", () => goalPicker.form.requestSubmit());

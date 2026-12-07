@@ -196,4 +196,4 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 - **Choice** Keep unfinished transfer gaps visible before completion, resume pending offline checks across days, share goal resolution, and load separate tutor rubrics with either LF or CRLF line endings. See the `Decision: D21` trailer.
 
 ### D22. Name the skills learners rate
-- **Choice** Use capability names in the profile and gap analysis. Keep activity titles on lessons and reuse skill IDs to preserve progress. See the `Decision: D22` trailer.
+- **Choice** Rate skills required by the current goal and any skills the learner adds. Refresh the list on a goal change and keep ratings across removals and re-adds. See the `Decision: D22` trailer.

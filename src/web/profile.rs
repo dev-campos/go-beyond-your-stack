@@ -99,6 +99,10 @@ pub fn goal_field(selected: Goal) -> String {
     select
 }
 
+fn added_skills(states: &BTreeMap<u32, SkillState>) -> impl Iterator<Item = u32> + '_ {
+    optional_skills().filter(|skill| states.get(skill).is_some_and(|state| state.edit == 1))
+}
+
 pub fn save(db: &Connection, id: i64, form: &[(String, String)]) -> Result<ResponseBox> {
     let experience: String = field(form, "experience").trim().chars().take(280).collect();
     let tx = db.unchecked_transaction()?;
@@ -110,9 +114,11 @@ pub fn save(db: &Connection, id: i64, form: &[(String, String)]) -> Result<Respo
          ON CONFLICT(profile_id) DO UPDATE SET experience=excluded.experience",
         params![id, HOME_STACK, experience],
     )?;
+    let states = skills(&tx, id)?;
     for skill in TRANSFERABLE
         .into_iter()
         .chain(super::graph::CURRICULUM.map(|(skill, _)| skill))
+        .chain(added_skills(&states))
     {
         if let Ok(level @ 0..=2) = field(form, &format!("level-{skill}")).parse::<u8>() {
             tx.execute(
@@ -154,25 +160,13 @@ pub fn goal(id: i64) -> String {
     format!("<a class='back' href='/profiles/{id}'>← Back to roadmap</a>")
 }
 
-pub fn gaps(db: &Connection, id: i64) -> Result<ResponseBox> {
-    let graph = Graph::load()?;
-    let selected = learning_goal(db, id)?;
-    let states = skills(db, id)?;
-    let required = graph.required(selected);
-    let experience: String = db
-        .query_row(
-            "SELECT experience FROM learner_details WHERE profile_id=?1",
-            [id],
-            |row| row.get(0),
-        )
-        .optional()?
-        .unwrap_or_default();
+fn proficiency_fields(
+    graph: &Graph,
+    states: &BTreeMap<u32, SkillState>,
+    skills: impl Iterator<Item = u32>,
+) -> String {
     let mut levels = String::new();
-    for skill in TRANSFERABLE
-        .into_iter()
-        .chain(super::graph::CURRICULUM.map(|(skill, _)| skill))
-        .filter(|skill| required.contains(skill))
-    {
+    for skill in skills {
         let level = states.get(&skill).map_or(0, |state| state.level);
         levels.push_str(&format!(
             "<div><label for='level-{skill}'>{}</label><select id='level-{skill}' name='level-{skill}'>",
@@ -193,6 +187,36 @@ pub fn gaps(db: &Connection, id: i64) -> Result<ResponseBox> {
         }
         levels.push_str("</select></div>");
     }
+    levels
+}
+
+pub fn gaps(db: &Connection, id: i64) -> Result<ResponseBox> {
+    let graph = Graph::load()?;
+    let selected = learning_goal(db, id)?;
+    let states = skills(db, id)?;
+    let required = graph.required(selected);
+    let experience: String = db
+        .query_row(
+            "SELECT experience FROM learner_details WHERE profile_id=?1",
+            [id],
+            |row| row.get(0),
+        )
+        .optional()?
+        .unwrap_or_default();
+    let required_levels = proficiency_fields(
+        &graph,
+        &states,
+        TRANSFERABLE
+            .into_iter()
+            .chain(super::graph::CURRICULUM.map(|(skill, _)| skill))
+            .filter(|skill| required.contains(skill)),
+    );
+    let added_levels = proficiency_fields(&graph, &states, added_skills(&states));
+    let additions = if added_levels.is_empty() {
+        String::new()
+    } else {
+        format!("<fieldset><legend>Added skills</legend><div class='skill-levels'>{added_levels}</div></fieldset>")
+    };
     let mut gaps = String::new();
     for skill in required.iter().copied().chain(optional_skills()) {
         let state = states.get(&skill);
@@ -237,14 +261,15 @@ pub fn gaps(db: &Connection, id: i64) -> Result<ResponseBox> {
     }
     Ok(page(200, "Profile and gaps", format!("{}<section class='intro'><h1>Profile and gaps</h1>
         <p>{}</p></section>
-        <section class='panel narrow'><h2>Your learning profile</h2><form method='post'>
+        <section class='panel narrow'><h2>Your learning profile</h2><form method='post' data-refresh-goal>
         {}
-        <p>Changing your goal keeps your completed lessons and skill edits.</p>
+        <p>Changing your goal saves your profile and refreshes the skills below.</p>
         <p><strong>Starting stack</strong> {HOME_STACK}</p>
         <label for='experience'>Experience</label><textarea id='experience' name='experience' maxlength='280'>{}</textarea>
         <fieldset><legend>Skill proficiency</legend>
         <p>Rate your experience with each skill. The roadmap tracks lesson completion separately.</p>
-        <div class='skill-levels'>{levels}</div></fieldset>
+        <div class='skill-levels'>{required_levels}</div></fieldset>
+        {additions}
         <button>Save profile</button></form></section>
         <section class='panel' id='skill-gaps'><h2>Skill gaps and additions</h2><ul class='gap-list'>{gaps}</ul></section>",
         goal(id), selected.description(), goal_field(selected), escape(&experience))))

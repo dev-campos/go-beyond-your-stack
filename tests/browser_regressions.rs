@@ -209,6 +209,35 @@ fn api_completion_requires_resolving_the_remaining_transferable_gaps() {
 }
 
 #[test]
+fn goal_changes_update_required_skills_and_keep_ratings_for_added_skills() {
+    let app = App::start(None);
+    let profile = app.profile();
+    let gaps = format!("{profile}/gaps");
+    let edit = format!("{gaps}/edit");
+    let page = app.get(&gaps);
+    assert!(page.contains("name='level-10005'"));
+    assert!(!page.contains("name='level-10010'"));
+    app.redirect(&edit, &[("skill", "10010"), ("edit", "add")]);
+    app.redirect(
+        &gaps,
+        &[("goal", "cli"), ("level-10005", "1"), ("level-10010", "2")],
+    );
+    let cli = app.get(&gaps);
+    assert!(cli.contains("name='level-10004'"));
+    assert!(!cli.contains("name='level-10005'"));
+    assert!(cli.contains("name='level-10010'><option value='0'>New to it</option><option value='1'>Some experience</option><option value='2' selected>"));
+    app.redirect(&edit, &[("skill", "10010"), ("edit", "remove")]);
+    assert!(!app.get(&gaps).contains("name='level-10010'"));
+    app.redirect(&edit, &[("skill", "10010"), ("edit", "add")]);
+    app.redirect(&gaps, &[("goal", "api")]);
+    let api = app.get(&gaps);
+    assert!(api.contains(
+        "name='level-10005'><option value='0'>New to it</option><option value='1' selected>"
+    ));
+    assert!(api.contains("name='level-10010'><option value='0'>New to it</option><option value='1'>Some experience</option><option value='2' selected>"));
+}
+
+#[test]
 fn profile_rates_http_request_handling_while_the_lesson_keeps_its_title() {
     let app = App::start(None);
     let profile = app.profile();
