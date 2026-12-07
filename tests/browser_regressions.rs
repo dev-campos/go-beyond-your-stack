@@ -111,6 +111,10 @@ struct Tutor {
 
 impl Tutor {
     fn start() -> Self {
+        Self::with_status(200)
+    }
+
+    fn with_status(status: u16) -> Self {
         let server = Arc::new(Server::http("127.0.0.1:0").unwrap());
         let url = format!("http://{}", server.server_addr());
         let requests = Arc::new(Mutex::new(Vec::new()));
@@ -121,6 +125,11 @@ impl Tutor {
                 let body: Value = serde_json::from_reader(request.as_reader()).unwrap();
                 let context: Value =
                     serde_json::from_str(body["messages"][1]["content"].as_str().unwrap()).unwrap();
+                if status >= 400 {
+                    captured.lock().unwrap().push(context);
+                    request.respond(Response::empty(status)).unwrap();
+                    continue;
+                }
                 let reply = match context["response_format"].as_str() {
                     Some("lesson packet") => json!({
                         "title": "Iterators", "objective": "Read the item in the iterator",
@@ -247,6 +256,46 @@ fn profile_rates_http_request_handling_while_the_lesson_keeps_its_title() {
     let lesson = app.get(&format!("{profile}/lessons/handler"));
     assert!(lesson.contains("<h1>Your first HTTP handler</h1>"));
     assert!(lesson.contains("<strong>Skill</strong> HTTP request handling in Rust"));
+}
+
+#[test]
+fn provider_outage_preserves_the_written_answer_and_allows_offline_completion() {
+    let tutor = Tutor::with_status(503);
+    let app = App::start(Some(&tutor));
+    let lesson = format!("{}/lessons/setup", app.profile());
+    let online = app.get(&lesson);
+    assert!(online.contains("Tutor online"));
+    let written = "Ready is printed by println in main.";
+    let result = app.redirect(
+        &lesson,
+        &[
+            ("question", "0"),
+            ("round", round(&online)),
+            ("written", written),
+        ],
+    );
+    let fallback = app.get(result.split('#').next().unwrap());
+    assert!(fallback.contains("Offline fallback"));
+    assert!(fallback.contains(written));
+    assert!(fallback.contains("Choose one answer"));
+    assert!(!fallback.contains("Lesson complete"));
+
+    let graded = app.redirect(
+        &lesson,
+        &[
+            ("question", "0"),
+            ("round", round(&fallback)),
+            ("answer", "0"),
+        ],
+    );
+    let completed = app.get(graded.split('#').next().unwrap());
+    assert!(completed.contains("Lesson complete"));
+    assert!(completed.contains(&format!(
+        "<strong>Earlier written answer</strong> {written}"
+    )));
+    let requests = tutor.requests.lock().unwrap();
+    assert_eq!(requests.len(), 1);
+    assert_eq!(requests[0]["learner_answer"], written);
 }
 
 #[test]

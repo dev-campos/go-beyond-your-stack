@@ -190,7 +190,7 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 
 ### D20. Preserve learner work through failures and retries
 - **Choice** Reject oversized forms before writes, retain written answers when the tutor goes offline, anchor follow-ups to the viewed attempt, and make repeated packet saves return the existing lesson.
-- **Verification** Reproduced each issue through HTTP before fixing it. The Review Cluster re-review caught a stale-tab follow-up that now has its own regression test. See the `Decision: D20` trailer.
+- **Verification** HTTP regression tests cover a real 503 response from a mock tutor, offline completion, and stale-tab follow-ups. See the `Decision: D20` trailer.
 
 ### D21. Act on the built-in Codex review
 - **Choice** Keep unfinished transfer gaps visible before completion, resume pending offline checks across days, share goal resolution, and load separate tutor rubrics with either LF or CRLF line endings. See the `Decision: D21` trailer.
