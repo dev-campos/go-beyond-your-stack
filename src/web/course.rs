@@ -4,6 +4,31 @@ mod advanced;
 mod cargo_lessons;
 #[path = "depth.rs"]
 pub mod depth;
+
+#[cfg(test)]
+mod tests {
+    use rust_roadmap::graph::*;
+
+    #[test]
+    fn catalog_tracks_use_distinct_graph_skills_and_advisory_prerequisites() {
+        let graph = Graph::load().unwrap();
+        for (_, lessons) in super::depth::TRACKS.iter().take(8) {
+            let [basic, advanced, expert] = lessons else {
+                panic!("a core subject requires three lessons");
+            };
+            let basic_id = lesson_skill(basic).unwrap();
+            let advanced_id = lesson_skill(advanced).unwrap();
+            let expert_id = lesson_skill(expert).unwrap();
+            assert_eq!(graph.prerequisites(advanced_id), [basic_id]);
+            assert_eq!(graph.prerequisites(expert_id), [advanced_id]);
+            assert!(Goal::ALL
+                .into_iter()
+                .all(|goal| !graph.required(goal).contains(&expert_id)));
+            assert_eq!(optional_slug(advanced_id), Some(*advanced));
+            assert_eq!(optional_slug(expert_id), Some(*expert));
+        }
+    }
+}
 #[path = "electives.rs"]
 mod electives;
 

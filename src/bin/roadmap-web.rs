@@ -4,8 +4,6 @@ mod course;
 mod extra;
 #[path = "../web/follow_up.rs"]
 mod follow_up;
-#[path = "../web/graph.rs"]
-mod graph;
 #[path = "../web/profile.rs"]
 mod profile;
 #[path = "../provider.rs"]
@@ -15,6 +13,7 @@ mod resources;
 
 use course::{material, Lesson, Material, Question, LESSONS};
 use rusqlite::{params, Connection, OptionalExtension};
+use rust_roadmap::{graph, PracticeRubric};
 use serde::Deserialize;
 use serde_json::json;
 use std::{env, error::Error, io::Read};
@@ -448,8 +447,18 @@ fn round(db: &Connection, id: i64, lesson: &str, previous: &[Attempt]) -> Result
     match previous.first() {
         Some(attempt) => Ok(attempt.round.clone()),
         None => Ok(db.query_row(
-            "SELECT max(date('now', 'localtime'), COALESCE(
-                (SELECT round FROM lesson_restarts WHERE profile_id = ?1 AND lesson = ?2), ''))",
+            "WITH checkpoint AS (
+                SELECT COALESCE((SELECT round FROM lesson_restarts
+                                 WHERE profile_id = ?1 AND lesson = ?2), '') AS restart_round,
+                       COALESCE((SELECT max(round) FROM lesson_attempts
+                                 WHERE profile_id = ?1 AND lesson = ?2), '') AS last_attempt
+             )
+             SELECT COALESCE(
+                 (SELECT max(round) FROM tutor_fallbacks
+                  WHERE profile_id = ?1 AND lesson = ?2 AND question = 0
+                    AND round >= checkpoint.restart_round AND round > checkpoint.last_attempt),
+                 max(date('now', 'localtime'), checkpoint.restart_round)
+             ) FROM checkpoint",
             params![id, lesson],
             |row| row.get(0),
         )?),
@@ -496,12 +505,8 @@ struct Verdict {
 }
 
 fn grade_answer(question: &Question, written: &str) -> Option<Verdict> {
-    let instructions = include_str!("../../tutor/practice.md")
-        .split_once("## Browser answer grading")
-        .expect("grading instructions")
-        .1;
     provider::reply(
-        instructions,
+        PracticeRubric::Browser.instructions(),
         json!({
             "response_format": "graded answer",
             "code": question.code,
@@ -653,6 +658,11 @@ fn roadmap(db: &Connection, id: i64, name: &str) -> Result<ResponseBox> {
             required.contains(&skill) && states.get(&skill).is_none_or(|state| state.edit != -1)
         })
     };
+    let missing_transfer = graph::TRANSFERABLE.into_iter().any(|skill| {
+        required.contains(&skill)
+            && states.get(&skill).is_none_or(|state| state.edit != -1)
+            && !available(skill)
+    });
     let last: Option<String> = db
         .query_row(
             "SELECT lesson FROM lesson_visits WHERE profile_id=?1",
@@ -700,6 +710,9 @@ fn roadmap(db: &Connection, id: i64, name: &str) -> Result<ResponseBox> {
         .any(|(slug, _, done)| visible(slug) && !done)
     {
         "<section class='resume'><div><h2>Come back to finish your path</h2><p>You can review your earlier answers below.</p></div></section>".into()
+    } else if missing_transfer {
+        format!("<section class='resume'><div><h2>Review your remaining skill gaps</h2><p>Check or skip the transferable skills still on your path.</p></div>
+                 <a class='button' href='/profiles/{id}/gaps#skill-gaps'>Review gaps</a></section>")
     } else if progress.iter().any(|(slug, _, _)| visible(slug)) {
         "<section class='resume'><div><h2>Path complete</h2><p>Revisit your answers or choose a new goal in your profile.</p></div></section>".into()
     } else {

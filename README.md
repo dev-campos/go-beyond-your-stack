@@ -89,7 +89,7 @@ Use **Profile and gaps** to change your goal, record experience, and add, skip, 
 
 ### Exploratory CLI
 
-The earlier CLI is still available for trying the graph and the live tutor.
+The exploratory CLI uses the same goal graph as the browser and saves its progress in a separate local profile file.
 
 ```text
 cargo run --bin rust-roadmap -- goal api

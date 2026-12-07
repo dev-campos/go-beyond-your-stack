@@ -4,6 +4,7 @@ use super::{
     Result,
 };
 use rusqlite::{params, Connection, OptionalExtension};
+use rust_roadmap::PracticeRubric;
 use serde_json::json;
 use std::collections::BTreeMap;
 use tiny_http::ResponseBox;
@@ -333,7 +334,7 @@ pub fn placement(
                 .all(|answer| !answer.is_empty() && answer.chars().count() <= 300)
             {
                 saved_answers = answers.clone();
-                let verdict = online.then(|| provider::reply("Assess prior knowledge of the given topic. Each answer must be semantically correct. Accept equivalent wording. Return JSON with passed (boolean) and feedback (string). Give specific guidance on any mistake.", json!({
+                let verdict = online.then(|| provider::reply(PracticeRubric::Placement.instructions(), json!({
                     "response_format": "placement verdict", "skill": graph.name(skill),
                     "home_stack": HOME_STACK,
                     "questions": WEB_CHECKS[index].iter().zip(answers).map(|((prompt, options), answer)| json!({

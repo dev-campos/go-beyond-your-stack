@@ -36,23 +36,6 @@ pub const TRACKS: &[(&str, &[&str])] = &[
     ),
 ];
 
-pub const SKILLS: &[(u32, &str)] = &[
-    (10015, "task-methods"),
-    (10016, "task-invariants"),
-    (10017, "ownership-boundaries"),
-    (10018, "ownership-errors"),
-    (10019, "slice-borrows"),
-    (10020, "borrowed-views"),
-    (10021, "error-context"),
-    (10022, "error-boundaries"),
-    (10023, "request-extractors"),
-    (10024, "http-response-contracts"),
-    (10025, "task-validation"),
-    (10026, "idempotent-create"),
-    (10027, "task-filters"),
-    (10028, "task-pagination"),
-];
-
 pub fn prepared(slug: &str) -> Option<(Lesson<'static>, Material<'static>)> {
     Some(match slug {
         "task-methods" => (

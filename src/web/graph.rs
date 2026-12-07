@@ -9,7 +9,7 @@ pub struct Skill {
 }
 
 pub const TRANSFERABLE: [u32; 3] = [221, 377, 256];
-const OPTIONAL: [(u32, &str); 7] = [
+const OPTIONAL: [(u32, &str); 21] = [
     (233, "git"),
     (74, "postman"),
     (10010, "iterators"),
@@ -17,16 +17,24 @@ const OPTIONAL: [(u32, &str); 7] = [
     (10012, "modules"),
     (10013, "cargo-targets"),
     (10014, "cargo-workspaces"),
+    (10015, "task-methods"),
+    (10016, "task-invariants"),
+    (10017, "ownership-boundaries"),
+    (10018, "ownership-errors"),
+    (10019, "slice-borrows"),
+    (10020, "borrowed-views"),
+    (10021, "error-context"),
+    (10022, "error-boundaries"),
+    (10023, "request-extractors"),
+    (10024, "http-response-contracts"),
+    (10025, "task-validation"),
+    (10026, "idempotent-create"),
+    (10027, "task-filters"),
+    (10028, "task-pagination"),
 ];
 
-fn optional_lessons() -> impl Iterator<Item = (u32, &'static str)> {
-    OPTIONAL
-        .into_iter()
-        .chain(super::course::depth::SKILLS.iter().copied())
-}
-
 pub fn optional_skills() -> impl Iterator<Item = u32> {
-    optional_lessons().map(|(id, _)| id)
+    OPTIONAL.into_iter().map(|(id, _)| id)
 }
 pub const CURRICULUM: [(u32, &str); 9] = [
     (10001, "setup"),
@@ -109,6 +117,14 @@ impl Graph {
             .map_or("Unknown skill", |skill| skill.name.as_str())
     }
 
+    pub fn skill(&self, id: u32) -> Option<&Skill> {
+        self.0.get(&id)
+    }
+
+    pub fn skills(&self) -> impl Iterator<Item = &Skill> {
+        self.0.values()
+    }
+
     pub fn prerequisites(&self, id: u32) -> Vec<u32> {
         let mut parents: Vec<_> = self
             .0
@@ -128,12 +144,22 @@ impl Graph {
     }
 
     pub fn required(&self, goal: Goal) -> BTreeSet<u32> {
-        let mut result = BTreeSet::new();
-        let mut pending = goal.targets().to_vec();
-        while let Some(id) = pending.pop() {
-            if result.insert(id) {
-                pending.extend(self.prerequisites(id));
+        self.path(goal, &[]).into_iter().collect()
+    }
+
+    pub fn path(&self, goal: Goal, added: &[u32]) -> Vec<u32> {
+        fn visit(graph: &Graph, skill: u32, seen: &mut BTreeSet<u32>, result: &mut Vec<u32>) {
+            if seen.insert(skill) {
+                for dependency in graph.prerequisites(skill) {
+                    visit(graph, dependency, seen, result);
+                }
+                result.push(skill);
             }
+        }
+        let mut seen = BTreeSet::new();
+        let mut result = Vec::new();
+        for &skill in goal.targets().iter().chain(added) {
+            visit(self, skill, &mut seen, &mut result);
         }
         result
     }
@@ -152,14 +178,16 @@ pub fn lesson_skill(slug: &str) -> Option<u32> {
         .find(|(_, lesson)| *lesson == slug)
         .map(|(skill, _)| *skill)
         .or_else(|| {
-            optional_lessons()
+            OPTIONAL
+                .into_iter()
                 .find(|(_, lesson)| *lesson == slug)
                 .map(|(id, _)| id)
         })
 }
 
 pub fn optional_slug(id: u32) -> Option<&'static str> {
-    optional_lessons()
+    OPTIONAL
+        .into_iter()
         .find(|(skill, _)| *skill == id)
         .map(|(_, slug)| slug)
 }
@@ -167,26 +195,6 @@ pub fn optional_slug(id: u32) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn catalog_tracks_use_distinct_graph_skills_and_advisory_prerequisites() {
-        let graph = Graph::load().unwrap();
-        for (_, lessons) in super::super::course::depth::TRACKS.iter().take(8) {
-            let [basic, advanced, expert] = lessons else {
-                panic!("a core subject requires three lessons");
-            };
-            let basic_id = lesson_skill(basic).unwrap();
-            let advanced_id = lesson_skill(advanced).unwrap();
-            let expert_id = lesson_skill(expert).unwrap();
-            assert_eq!(graph.prerequisites(advanced_id), [basic_id]);
-            assert_eq!(graph.prerequisites(expert_id), [advanced_id]);
-            assert!(Goal::ALL
-                .into_iter()
-                .all(|goal| !graph.required(goal).contains(&expert_id)));
-            assert_eq!(optional_slug(advanced_id), Some(*advanced));
-            assert_eq!(optional_slug(expert_id), Some(*expert));
-        }
-    }
 
     #[test]
     fn api_goal_reaches_the_curriculum_and_transferable_skills() {
@@ -198,6 +206,14 @@ mod tests {
             .chain(TRANSFERABLE)
             .collect();
         assert_eq!(graph.required(Goal::Api), expected);
+        let ordered = graph.path(Goal::Api, &[]);
+        assert_eq!(ordered.last(), Some(&10009));
+        for (step, skill) in ordered.iter().enumerate() {
+            assert!(graph
+                .prerequisites(*skill)
+                .iter()
+                .all(|dependency| ordered[..step].contains(dependency)));
+        }
         assert_eq!(graph.prerequisites(10008), [10005, 10003]);
         assert_eq!(graph.prerequisites(10009), [10008, 10007]);
     }

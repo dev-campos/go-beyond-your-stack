@@ -173,6 +173,71 @@ fn round(page: &str) -> &str {
 }
 
 #[test]
+fn api_completion_requires_resolving_the_remaining_transferable_gaps() {
+    let app = App::start(None);
+    let profile = app.profile();
+    let id: i64 = profile.rsplit('/').next().unwrap().parse().unwrap();
+    let db = rusqlite::Connection::open(app.directory.join("test.sqlite3")).unwrap();
+    for lesson in [
+        "setup",
+        "bindings",
+        "ownership",
+        "borrowing",
+        "errors",
+        "handler",
+        "create",
+        "list",
+    ] {
+        db.execute(
+            "INSERT INTO lesson_attempts (profile_id,lesson,question,selected,passed,round)
+             VALUES (?1,?2,0,0,1,date('now','localtime'))",
+            rusqlite::params![id, lesson],
+        )
+        .unwrap();
+    }
+    assert!(!app.get(&profile).contains("Path complete"));
+    assert!(app
+        .get(&profile)
+        .contains("Review your remaining skill gaps"));
+    for skill in ["221", "377", "256"] {
+        app.redirect(
+            &format!("{profile}/gaps/edit"),
+            &[("skill", skill), ("edit", "remove")],
+        );
+    }
+    assert!(app.get(&profile).contains("Path complete"));
+}
+
+#[test]
+fn first_question_offline_fallback_resumes_on_a_later_day() {
+    let app = App::start(None);
+    let profile = app.profile();
+    let id: i64 = profile.rsplit('/').next().unwrap().parse().unwrap();
+    let lesson = format!("{profile}/lessons/setup");
+    let db = rusqlite::Connection::open(app.directory.join("test.sqlite3")).unwrap();
+    let yesterday: String = db
+        .query_row("SELECT date('now','localtime','-1 day')", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    db.execute(
+        "INSERT INTO tutor_fallbacks VALUES (?1,'setup',0,?2,'My answer before the outage')",
+        rusqlite::params![id, yesterday],
+    )
+    .unwrap();
+    let page = app.get(&lesson);
+    assert!(page.contains("My answer before the outage"));
+    assert_eq!(round(&page), yesterday);
+    let result = app.redirect(
+        &lesson,
+        &[("question", "0"), ("round", &yesterday), ("answer", "0")],
+    );
+    assert!(app
+        .get(result.split('#').next().unwrap())
+        .contains("Lesson complete"));
+}
+
+#[test]
 fn valid_unicode_placement_submits_and_oversized_profile_save_keeps_existing_experience() {
     let tutor = Tutor::start();
     let app = App::start(Some(&tutor));

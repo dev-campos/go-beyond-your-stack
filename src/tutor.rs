@@ -1,4 +1,5 @@
 use crate::Profile;
+use rust_roadmap::PracticeRubric;
 use serde_json::json;
 
 fn lesson(id: u32) -> Option<(&'static str, &'static str)> {
@@ -45,12 +46,21 @@ pub fn practice(id: u32, name: &str, profile: &Profile, attempt: Option<&str>) {
     }
 }
 
-fn coach(name: &str, profile: &Profile, prompt: &str, check: &str, attempt: &str) -> Option<String> {
-    crate::provider::reply(include_str!("../tutor/practice.md"), json!({
-        "skill": name,
-        "goal": profile.goal,
-        "exercise": prompt,
-        "reference": check,
-        "prediction": attempt
-    }))
+fn coach(
+    name: &str,
+    profile: &Profile,
+    prompt: &str,
+    check: &str,
+    attempt: &str,
+) -> Option<String> {
+    crate::provider::reply(
+        PracticeRubric::Cli.instructions(),
+        json!({
+            "skill": name,
+            "goal": profile.goal,
+            "exercise": prompt,
+            "reference": check,
+            "prediction": attempt
+        }),
+    )
 }

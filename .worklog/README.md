@@ -87,7 +87,6 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 
 ### D8. Persist local learner profiles in SQLite
 
-- **When** Spec discussion.
 - **Context** Learners need their conversations, attempts, and progress to survive restarts.
 - **Options considered** A local JSON file, an embedded SQLite database, or a local Postgres server.
 - **Choice** Store multiple local profiles in SQLite. Learners enter a display name to start the default roadmap and select an existing profile to return. Keep curriculum in versioned files and defer authentication.
@@ -98,7 +97,6 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 
 ### D9. Ship one authored path in the browser
 
-- **When** Spec discussion.
 - **Context** The build needs a complete learning experience with a browser interface, durable progress, and live and offline tutor flows.
 - **Options considered** Author both a Rust API path and a Rust CLI path, or complete one to-do API path with an editable roadmap.
 - **Choice** Ship the to-do API path. Demonstrate path changes through gap edits and confirmed carryovers.
@@ -109,7 +107,6 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 
 ### D10. Let learners ask the tutor to go deeper
 
-- **When** Spec discussion.
 - **Context** A short core path should leave room for learners who want more practice or have questions beyond the authored lessons.
 - **Options considered** Limit the tutor to guided lessons, add generated sections to the roadmap, or let learners save follow-up topics for chat.
 - **Choice** Author six to eight core sessions. The tutor can provide optional explanations, examples, and questions. Learners can save and reopen related topics in chat.
@@ -197,3 +194,6 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 ### D20. Preserve learner work through failures and retries
 - **Choice** Reject oversized forms before writes, retain written answers when the tutor goes offline, anchor follow-ups to the viewed attempt, and make repeated packet saves return the existing lesson.
 - **Verification** Reproduced each issue through HTTP before fixing it. The Review Cluster re-review caught a stale-tab follow-up that now has its own regression test. See the `Decision: D20` trailer.
+
+### D21. Act on the built-in Codex review
+- **Choice** Keep unfinished transfer gaps visible before completion, resume pending offline checks across days, share goal resolution, and keep all tutor rubrics in one file. See the `Decision: D21` trailer.
