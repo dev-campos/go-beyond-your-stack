@@ -109,8 +109,9 @@ pub fn ask(
 }
 
 pub fn panel(db: &Connection, id: i64, slug: &str, step: usize, round: &str) -> Result<String> {
-    let mut content =
-        String::from("<section id='tutor-follow-up' class='panel narrow'><h2>Ask the tutor</h2>");
+    let mut content = String::from(
+        "<section id='tutor-follow-up' class='panel narrow anchor-panel'><h2>Ask the tutor</h2>",
+    );
     for entry in history(db, id, slug, 12)? {
         content.push_str(&format!(
             "<p><strong>You asked</strong> {}</p>",

@@ -128,7 +128,7 @@ pub fn index(
         content.push_str("<p>Switch the tutor online from any lesson to generate a packet.</p>");
     }
     content.push_str(&format!("</section><section class='group'><h2>Lessons by subject</h2>
-        <p>Add a skill to your roadmap from <a href='/profiles/{id}/gaps#skill-gaps'>Profile and gaps</a>.</p>"));
+        <p>Add a skill to your roadmap from <a href='/profiles/{id}/gaps#optional-skills'>Profile and gaps</a>.</p>"));
     for (subject, slugs) in depth::TRACKS {
         let cards = prepared_cards(db, id, slugs)?;
         let anchor = slugs[0];

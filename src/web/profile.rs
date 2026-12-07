@@ -153,7 +153,7 @@ pub fn edit(db: &Connection, id: i64, form: &[(String, String)]) -> Result<Respo
             )?;
         }
     }
-    Ok(redirect(&format!("/profiles/{id}/gaps")))
+    Ok(redirect(&format!("/profiles/{id}/gaps#skill-gaps")))
 }
 
 pub fn goal(id: i64) -> String {
@@ -218,6 +218,8 @@ pub fn gaps(db: &Connection, id: i64) -> Result<ResponseBox> {
         format!("<fieldset><legend>Added skills</legend><div class='skill-levels'>{added_levels}</div></fieldset>")
     };
     let mut gaps = String::new();
+    let mut added = String::new();
+    let mut optional_skills_list = String::new();
     for skill in required.iter().copied().chain(optional_skills()) {
         let state = states.get(&skill);
         let completed =
@@ -254,16 +256,26 @@ pub fn gaps(db: &Connection, id: i64) -> Result<ResponseBox> {
         } else {
             String::new()
         };
-        gaps.push_str(&format!("<li class='gap-row'><div><strong>{}</strong> <span class='tag'>{status}</span>
+        let rows = match (optional, edit) {
+            (true, 1) => &mut added,
+            (true, _) => &mut optional_skills_list,
+            _ => &mut gaps,
+        };
+        rows.push_str(&format!("<li class='gap-row'><div><strong>{}</strong> <span class='tag'>{status}</span>
             <p>{reason}{placement}</p></div><form method='post' action='/profiles/{id}/gaps/edit'>
             <input type='hidden' name='skill' value='{skill}'><input type='hidden' name='edit' value='{action}'>
             <button class='mode-toggle'>{action_label}</button></form></li>", graph.name(skill)));
     }
+    let added_list = if added.is_empty() {
+        String::new()
+    } else {
+        format!("<section class='gap-section'><h3>Added skills</h3><ul class='gap-list'>{added}</ul></section>")
+    };
     Ok(page(200, "Profile and gaps", format!("{}<section class='intro'><h1>Profile and gaps</h1>
         <p>{}</p></section>
-        <section class='panel narrow'><h2>Your learning profile</h2><form method='post' data-refresh-goal>
+        <div class='profile-layout'><section class='panel'><h2>Your learning profile</h2><form method='post' data-refresh-goal>
         {}
-        <p>Changing your goal saves your profile and refreshes the skills below.</p>
+        <p class='form-note'>Changing your goal saves your profile and refreshes its skills.</p>
         <p><strong>Starting stack</strong> {HOME_STACK}</p>
         <label for='experience'>Experience</label><textarea id='experience' name='experience' maxlength='280'>{}</textarea>
         <fieldset><legend>Skill proficiency</legend>
@@ -271,7 +283,12 @@ pub fn gaps(db: &Connection, id: i64) -> Result<ResponseBox> {
         <div class='skill-levels'>{required_levels}</div></fieldset>
         {additions}
         <button>Save profile</button></form></section>
-        <section class='panel' id='skill-gaps'><h2>Skill gaps and additions</h2><ul class='gap-list'>{gaps}</ul></section>",
+        <section class='panel anchor-panel' id='skill-gaps'><h2>Skills on your path</h2>
+          <p class='form-note'><a href='#optional-skills'>Jump to optional skills</a></p>
+          <section class='gap-section'><h3>Goal skills</h3><ul class='gap-list'>{gaps}</ul></section>
+          {added_list}
+          <details class='gap-section optional-catalog anchor-panel' id='optional-skills'><summary>Browse optional skills</summary><ul class='gap-list'>{optional_skills_list}</ul></details>
+        </section></div>",
         goal(id), selected.description(), goal_field(selected), escape(&experience))))
 }
 

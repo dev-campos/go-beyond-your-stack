@@ -153,6 +153,11 @@ fn route(db: &Connection, request: &mut Request) -> Result<ResponseBox> {
                 .with_header(header("Content-Type", "text/javascript; charset=utf-8"))
                 .boxed())
         }
+        (Method::Get, ["", "theme.js"]) => {
+            Ok(Response::from_string(include_str!("../web/theme.js"))
+                .with_header(header("Content-Type", "text/javascript; charset=utf-8"))
+                .boxed())
+        }
         (Method::Get, ["", ""]) => {
             let last: Option<i64> = db
                 .query_row(
@@ -357,13 +362,13 @@ fn profiles(db: &Connection, feedback: &str) -> Result<ResponseBox> {
         200,
         "Choose a profile",
         format!(
-            "<section class='intro narrow'><p class='eyebrow'>{} → Rust</p>
-         <h1>Learn Rust in<br>20-minute sessions.</h1>
-         <p>Choose a goal and work through the Rust skills that help you reach it.</p></section>
+            "<div class='welcome'><section class='intro'><p class='eyebrow'>{} → Rust</p>
+         <h1>Learn Rust one session at a time.</h1>
+         <p>Choose a goal, see which skills you need, and pick up where you left off.</p></section>
          <section class='panel narrow'>{existing}<h2>Start a profile</h2>{feedback}
          <form method='post' action='/profiles'><label for='name'>Display name</label>
          <input id='name' name='name' maxlength='60' required autocomplete='nickname'>
-         {}<button>Open roadmap</button></form></section>",
+         {}<button>Open roadmap</button></form></section></div>",
             profile::HOME_STACK,
             profile::goal_field(graph::Goal::default())
         ),
@@ -698,7 +703,7 @@ fn roadmap(db: &Connection, id: i64, name: &str) -> Result<ResponseBox> {
             .find(|lesson| lesson.slug == *slug)
             .expect("known lesson");
         let action = if answers.is_empty() {
-            "Start lesson"
+            "Start next lesson"
         } else {
             "Resume lesson"
         };
@@ -730,15 +735,15 @@ fn roadmap(db: &Connection, id: i64, name: &str) -> Result<ResponseBox> {
             "<section class='group'><h2>{group}</h2><div class='cards'>"
         ));
         for lesson in lessons {
-            let state = match progress.iter().find(|(slug, _, _)| *slug == lesson.slug) {
-                Some((_, _, true)) => "Completed",
-                Some((_, answers, _)) if answers.is_empty() => "Ready to try",
-                Some(_) => "In progress",
+            let (state, status) = match progress.iter().find(|(slug, _, _)| *slug == lesson.slug) {
+                Some((_, _, true)) => ("Completed", "complete"),
+                Some((_, answers, _)) if answers.is_empty() => ("Ready to try", ""),
+                Some(_) => ("In progress", "current"),
                 None => continue,
             };
             cards.push_str(&format!(
                 "<a class='card {}' href='/profiles/{id}/lessons/{}'><div class='card-meta'>
-                 <span>{state}</span><span>{} · {} min</span></div><h3>{}</h3><p>{}</p></a>",
+                 <span class='status {status}'>{state}</span><span>{} · {} min</span></div><h3>{}</h3><p>{}</p></a>",
                 if recommendation.is_some_and(|(slug, _, _)| *slug == lesson.slug) {
                     "active"
                 } else {
@@ -794,7 +799,8 @@ fn roadmap(db: &Connection, id: i64, name: &str) -> Result<ResponseBox> {
             )
         });
         additions.push_str(&format!(
-            "<a class='card' href='{link}'><div class='card-meta'><span>{status}</span>{estimate}</div><h3>{}</h3></a>",
+            "<a class='card' href='{link}'><div class='card-meta'><span class='status {}'>{status}</span>{estimate}</div><h3>{}</h3></a>",
+            if matches!(status, "Completed" | "✓ Already known") { "complete" } else { "optional" },
             graph.name(skill)
         ));
     }
@@ -802,10 +808,23 @@ fn roadmap(db: &Connection, id: i64, name: &str) -> Result<ResponseBox> {
     if !additions.is_empty() {
         cards.push_str(&format!("<section class='group'><h2>Transferable and optional skills</h2><div class='cards'>{additions}</div></section>"));
     }
+    let (completed_count, lesson_count) = progress
+        .iter()
+        .filter(|(slug, _, _)| visible(slug))
+        .fold((0, 0), |(completed, total), (_, _, done)| {
+            (completed + usize::from(*done), total + 1)
+        });
+    let path_progress = if lesson_count == 0 {
+        String::new()
+    } else {
+        format!("<div class='path-progress'><span>Lesson progress</span>
+                 <strong>{completed_count} of {lesson_count} complete</strong>
+                 <progress aria-label='Lesson progress' max='{lesson_count}' value='{completed_count}'></progress></div>")
+    };
     Ok(page(200, "Your roadmap", format!(
-        "<div class='profile'><span>{}</span><a href='/profiles/{id}/gaps'>Profile and gaps</a><a href='/profiles/{id}/reference'>Rust reference</a><a href='/profiles/{id}/optional'>Optional practice</a><a href='/profiles'>Switch profile</a></div>
-         <section class='intro'><p class='eyebrow'>{} → Rust</p><h1>{}</h1>
-         <p>{}</p></section>
+        "<nav class='profile' aria-label='Roadmap'><span>{}</span><a href='/profiles/{id}/gaps'>Profile and gaps</a><a href='/profiles/{id}/reference'>Rust reference</a><a href='/profiles/{id}/optional'>Optional practice</a><a href='/profiles'>Switch profile</a></nav>
+         <section class='roadmap-hero'><div><p class='eyebrow'>{} → Rust</p><h1>{}</h1>
+         <p>{}</p></div>{path_progress}</section>
          {lead}{cards}",
         escape(name), profile::HOME_STACK, goal.title(), goal.description()
     )))
@@ -828,6 +847,17 @@ fn practice(
     let completed = previous.iter().any(|attempt| attempt.passed);
     let last_step = last_question(&previous, material.questions.len());
     let step = requested.unwrap_or(last_step).min(last_step);
+    let practice_label = if completed {
+        "Review practice"
+    } else if previous.is_empty() {
+        "Start practice"
+    } else {
+        "Resume practice"
+    };
+    content.push_str(&format!("<nav class='lesson-links narrow' aria-label='Lesson sections'>
+        <a class='button' href='#practice'>{practice_label}</a>
+        <a href='#tutor-follow-up'>Ask the tutor</a><a href='#lesson-reference'>References</a></nav>"));
+    content.push_str("<div class='lesson-layout'><div class='lesson-reading'>");
     let graph = graph::Graph::load()?;
     let states = profile::skills(db, id)?;
     let mut prerequisites = Vec::new();
@@ -866,7 +896,7 @@ fn practice(
     ));
     if let Some(url) = resources::playground(lesson.slug) {
         content.push_str(&format!(
-            "<div class='lesson-actions narrow'><a class='button' href='{}' target='_blank' rel='noopener noreferrer'>Try in Rust Playground ↗</a>
+            "<div class='lesson-actions narrow'><a class='button secondary' href='{}' target='_blank' rel='noopener noreferrer'>Try in Rust Playground ↗</a>
              <p>Opens the prepared example in a new tab. Your progress stays here.</p></div>", escape(&url)
         ));
     }
@@ -885,8 +915,8 @@ fn practice(
         (true, false) => "Tutor online",
         (false, _) => "Tutor offline",
     };
-    content.push_str(&format!("<section id='practice' class='panel narrow'>
-        <div class='practice-bar'><p class='eyebrow'>Practice</p><div class='tutor-mode'><span>{status}</span>"));
+    content.push_str(&format!("</div><section id='practice' class='panel narrow anchor-panel'>
+        <div class='practice-bar'><p class='eyebrow'>Practice · {} of {}</p><div class='tutor-mode'><span class='status current'>{status}</span>", step + 1, material.questions.len()));
     if provider::configured() {
         let (mode, action) = if online {
             ("offline", "Go offline")
@@ -1002,12 +1032,13 @@ fn practice(
     }
     if completed {
         content.push_str(&format!(
-            "<form method='post' action='{path}/restart'><input type='hidden' name='round' value='{round}'>
+            "<a class='button' href='/profiles/{id}'>Continue to roadmap →</a>
+             <form method='post' action='{path}/restart'><input type='hidden' name='round' value='{round}'>
              <button class='mode-toggle'>Restart questions</button></form>"
         ));
     }
     content.push_str("</nav>");
-    content.push_str("</section>");
+    content.push_str("</section></div><div class='lesson-support'>");
     content.push_str(&follow_up::panel(db, id, lesson.slug, step, &round)?);
     if let Some((subject, slugs)) = course::depth::TRACKS
         .iter()
@@ -1016,6 +1047,7 @@ fn practice(
         content.push_str(&format!("<p class='narrow'><a href='/profiles/{id}/optional#subject-{}'>Explore more lessons on {subject}</a></p>", slugs[0]));
     }
     content.push_str(&resources::panel(id, lesson.slug, material.reading));
+    content.push_str("</div>");
     Ok(page(200, lesson.title, content))
 }
 
@@ -1088,12 +1120,13 @@ fn not_found() -> ResponseBox {
 
 fn page(status: u16, title: &str, content: String) -> ResponseBox {
     Response::from_string(format!(
-        "<!doctype html><html lang='en'><meta charset='utf-8'>
+        "<!doctype html><html lang='en'><head><meta charset='utf-8'>
          <meta name='viewport' content='width=device-width, initial-scale=1'>
-         <title>{} · Rust Roadmap</title><link rel='stylesheet' href='/style.css'>
-         <script src='/practice.js' defer></script>
-         <header><div class='shell'><a class='brand' href='/'>Rust Roadmap</a></div></header>
-         <main class='shell'>{content}</main></html>",
+         <title>{} · Rust Roadmap</title><script src='/theme.js'></script>
+         <link rel='stylesheet' href='/style.css'><script src='/practice.js' defer></script></head><body>
+         <header><div class='shell app-header'><a class='brand' href='/'><span class='brand-mark' aria-hidden='true'>R</span>Rust Roadmap</a>
+         <label class='theme-field' data-theme-field hidden>Theme<select><option value='system'>System</option><option value='light'>Light</option><option value='dark'>Dark</option></select></label></div></header>
+         <main class='shell'>{content}</main></body></html>",
         escape(title)
     ))
     .with_status_code(status)

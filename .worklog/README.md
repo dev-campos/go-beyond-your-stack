@@ -147,7 +147,6 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 
 ### D14. Let learners switch tutor modes in Practice
 
-- **When** Browser prototype iteration.
 - **Context** The learner should be able to demonstrate or use the offline experience on demand.
 - **Options considered** Show offline mode only after provider failure, or add a manual toggle.
 - **Choice** Put the toggle beside the tutor status and save the mode per profile. Allow completed lessons to be replayed. Show a loading state while the tutor is grading.
@@ -179,12 +178,10 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 ### D17. Offer independent levels across the course
 - **Choice** Give each core subject a Basic lesson and two prepared electives with separate checkpoints. For generated electives, the learner chooses the level and the tutor estimates duration from the content.
 - **Commits** `712273d`.
-
 ### D18. Let each profile choose a learning goal
 - **Choice** Resolve fundamentals, CLI, and API paths from separate graph targets. Keep progress on shared lessons when the profile changes goals.
 - **Agent role** The builder identified goal selection as part of the rubric. The agent wired the selector to the graph, skill profile, roadmap, and tutor.
 - **Commits** See the `Decision: D18` trailer.
-
 ### D19. Focus v0 on the TypeScript and Node.js transition
 - **Choice** Use TypeScript and Node.js for lesson comparisons and tutor context. Add a starting-stack picker when more stacks have their own carryover rules and examples. See the `Decision: D19` trailer.
 
@@ -197,3 +194,6 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 
 ### D22. Name the skills learners rate
 - **Choice** Rate skills required by the current goal and any skills the learner adds. Refresh the list on a goal change and keep ratings across removals and re-adds. See the `Decision: D22` trailer.
+
+### D23. Make learning actions easier to find
+- **Choice** Offer system, light, and dark themes. Highlight the next lesson and separate goal skills, additions, and optional practice. Put direct links to practice, tutor chat, and references on lesson pages. See the `Decision: D23` trailer.

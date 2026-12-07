@@ -159,7 +159,7 @@ pub fn panel(id: i64, slug: &str, reading: &str) -> String {
     } else {
         references
     };
-    format!("<section class='panel narrow'><h2>Read more</h2>{references}<a href='/profiles/{id}/reference'>Browse the Rust reference</a></section>")
+    format!("<section class='panel narrow anchor-panel' id='lesson-reference'><h2>Read more</h2>{references}<a href='/profiles/{id}/reference'>Browse the Rust reference</a></section>")
 }
 
 pub fn index(id: i64) -> Result<ResponseBox> {
