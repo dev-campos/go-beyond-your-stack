@@ -209,6 +209,18 @@ fn api_completion_requires_resolving_the_remaining_transferable_gaps() {
 }
 
 #[test]
+fn profile_rates_http_request_handling_while_the_lesson_keeps_its_title() {
+    let app = App::start(None);
+    let profile = app.profile();
+    let gaps = app.get(&format!("{profile}/gaps"));
+    assert!(gaps.contains("<label for='level-10005'>HTTP request handling in Rust</label>"));
+    assert!(!gaps.contains("Your first HTTP handler"));
+    let lesson = app.get(&format!("{profile}/lessons/handler"));
+    assert!(lesson.contains("<h1>Your first HTTP handler</h1>"));
+    assert!(lesson.contains("<strong>Skill</strong> HTTP request handling in Rust"));
+}
+
+#[test]
 fn first_question_offline_fallback_resumes_on_a_later_day() {
     let app = App::start(None);
     let profile = app.profile();

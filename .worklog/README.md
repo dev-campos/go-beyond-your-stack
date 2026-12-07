@@ -117,7 +117,6 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 
 ### D11. Offer custom skill packets alongside the core path
 
-- **When** Spec discussion.
 - **Context** Some learners want niche skills beyond the authored to-do API path.
 - **Options considered** Catalog-only skill additions or a prepared catalog plus tutor-generated custom packets.
 - **Choice** Offer a prepared catalog in either mode and custom packet generation when the tutor is online. Save accepted packets with local setup instructions, graded questions, and persistent progress. Keep extra skills separate from the core path.
@@ -128,7 +127,6 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 
 ### D12. Map the Rust course onto the starter graph
 
-- **When** Spec finalization.
 - **Context** The starter graph has reusable web skills and no Rust nodes. Several Rust topics can be learned in parallel.
 - **Options considered** Follow the starter format as a single chain, or preserve the starter graph and add course-specific prerequisite links.
 - **Choice** Extend the starter graph with eight Rust lesson skills. Use API, REST API, and JSON for transferable knowledge. Store additional prerequisite links in course metadata.
@@ -139,7 +137,6 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 
 ### D13. Build one browser lesson first
 
-- **When** First browser prototype.
 - **Context** The learner needs a browser preview early enough to try the course and give feedback.
 - **Options considered** Implement the entire course first, or build one lesson through the browser, SQLite, and an offline completion gate.
 - **Choice** Render the roadmap from Rust with a local HTTP server, support named profiles, and make ownership the first interactive lesson.
@@ -197,3 +194,6 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 
 ### D21. Act on the built-in Codex review
 - **Choice** Keep unfinished transfer gaps visible before completion, resume pending offline checks across days, share goal resolution, and load separate tutor rubrics with either LF or CRLF line endings. See the `Decision: D21` trailer.
+
+### D22. Name the skills learners rate
+- **Choice** Use capability names in the profile and gap analysis. Keep activity titles on lessons and reuse skill IDs to preserve progress. See the `Decision: D22` trailer.

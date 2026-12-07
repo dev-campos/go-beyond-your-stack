@@ -832,6 +832,13 @@ fn practice(
     let states = profile::skills(db, id)?;
     let mut prerequisites = Vec::new();
     if let Some(skill) = graph::lesson_skill(lesson.slug) {
+        let skill_name = graph.name(skill);
+        if skill_name != lesson.title {
+            content.push_str(&format!(
+                "<p class='narrow'><strong>Skill</strong> {}</p>",
+                escape(skill_name)
+            ));
+        }
         for dependency in graph.prerequisites(skill) {
             let name = graph.name(dependency);
             if let Some(slug) =

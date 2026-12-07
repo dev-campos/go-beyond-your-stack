@@ -242,8 +242,10 @@ pub fn gaps(db: &Connection, id: i64) -> Result<ResponseBox> {
         <p>Changing your goal keeps your completed lessons and skill edits.</p>
         <p><strong>Starting stack</strong> {HOME_STACK}</p>
         <label for='experience'>Experience</label><textarea id='experience' name='experience' maxlength='280'>{}</textarea>
-        <p>Record your current skill levels. Passing a lesson's check marks that Rust skill complete.</p>
-        <div class='skill-levels'>{levels}</div><button>Save profile</button></form></section>
+        <fieldset><legend>Skill proficiency</legend>
+        <p>Rate your experience with each skill. The roadmap tracks lesson completion separately.</p>
+        <div class='skill-levels'>{levels}</div></fieldset>
+        <button>Save profile</button></form></section>
         <section class='panel' id='skill-gaps'><h2>Skill gaps and additions</h2><ul class='gap-list'>{gaps}</ul></section>",
         goal(id), selected.description(), goal_field(selected), escape(&experience))))
 }
