@@ -16,7 +16,11 @@ Setup lists files,
 dependencies, and commands. The exercise includes an expected result. Keep
 setup under 1,800 characters and explanation under 2,600 characters.
 Encode line breaks as JSON newline escapes once, so they become real line
-breaks when parsed. Use plain text for prose and avoid Markdown markers.
+breaks when parsed. Use blank lines between paragraphs in explanation, setup,
+and exercise. Use triple-backtick fences on their own lines for multiline
+examples, and single backticks for identifiers in prose. Use plain text for
+the title, objective, and practice questions. Put raw Rust in each question's
+code field without backticks.
 
 Questions is an array of exactly four distinct checks. Each check has code,
 prompt, explanation, options (exactly three distinct strings), and correct

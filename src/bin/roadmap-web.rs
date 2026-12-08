@@ -219,7 +219,10 @@ fn route(db: &Connection, request: &mut Request) -> Result<ResponseBox> {
                 (Method::Post, ["gaps"]) => profile::save(db, id, &read_form(request)?),
                 (Method::Post, ["gaps", "edit"]) => profile::edit(db, id, &read_form(request)?),
                 (Method::Get, ["optional"]) => extra::index(db, id, "", course::Level::Basic, ""),
-                (Method::Post, ["optional"]) => extra::generate(db, id, &read_form(request)?),
+                (Method::Post, ["optional"]) => {
+                    let wants_json = request_header("Accept") == Some("application/json");
+                    extra::generate(db, id, &read_form(request)?, wants_json)
+                }
                 (method @ (Method::Get | Method::Post), ["optional", packet]) => {
                     let Ok(packet) = packet.parse() else {
                         return Ok(not_found());
@@ -804,10 +807,10 @@ fn roadmap(db: &Connection, id: i64, name: &str) -> Result<ResponseBox> {
             graph.name(skill)
         ));
     }
-    additions.push_str(&extra::cards(db, id)?);
     if !additions.is_empty() {
         cards.push_str(&format!("<section class='group'><h2>Transferable and optional skills</h2><div class='cards'>{additions}</div></section>"));
     }
+    cards.push_str(&extra::saved_section(db, id)?);
     let (completed_count, lesson_count) = progress
         .iter()
         .filter(|(slug, _, _)| visible(slug))

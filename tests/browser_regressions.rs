@@ -69,12 +69,17 @@ impl App {
     }
 
     fn post(&self, path: &str, form: &[(&str, &str)]) -> ureq::Response {
+        self.post_accept(path, form, "text/html")
+    }
+
+    fn post_accept(&self, path: &str, form: &[(&str, &str)], accept: &str) -> ureq::Response {
         let encoded: String = url::form_urlencoded::Serializer::new(String::new())
             .extend_pairs(form)
             .finish();
         match self
             .client
             .post(&format!("{}{path}", self.base))
+            .set("Accept", accept)
             .set("Content-Type", "application/x-www-form-urlencoded")
             .send_string(&encoded)
         {
@@ -133,8 +138,10 @@ impl Tutor {
                 let reply = match context["response_format"].as_str() {
                     Some("lesson packet") => json!({
                         "title": "Iterators", "objective": "Read the item in the iterator",
-                        "estimated_minutes": 40, "explanation": "Read each item in order.",
-                        "setup": "Create a Cargo project.", "exercise": "Print the first item.",
+                        "estimated_minutes": 40,
+                        "explanation": "Try `collect()`.\n\n```rust\nlet items: Vec<u32> = values.collect();\n```\n\n<script>unsafe</script>",
+                        "setup": "Create a Cargo project.\n\n```sh\ncargo run\n```",
+                        "exercise": "Print the first item.",
                         "questions": (1..=4).map(|n| json!({
                             "code": format!("let value = {n};"), "prompt": "What is value?",
                             "options": [n.to_string(), "none".to_owned(), "false".to_owned()],
@@ -508,4 +515,39 @@ fn saving_a_packet_twice_returns_the_same_lesson_only_to_its_owner() {
     let lesson = app.redirect(&draft, &[]);
     assert_eq!(app.redirect(&draft, &[]), lesson);
     assert_eq!(app.post(&draft.replace(&owner, &other), &[]).status(), 404);
+}
+
+#[test]
+fn generated_lesson_retry_opens_a_formatted_preview_and_save_lists_it() {
+    let tutor = Tutor::start();
+    let app = App::start(Some(&tutor));
+    let owner = app.profile();
+    let optional = format!("{owner}/optional");
+    let rejected = app.post_accept(&optional, &[("topic", "iterators"), ("level", "wrong")], "application/json");
+    assert_eq!(rejected.status(), 422);
+    let rejected: Value = rejected.into_json().unwrap();
+    assert!(rejected["error"].is_string());
+
+    let generated = app.post_accept(&optional, &[("topic", "iterators"), ("level", "advanced")], "application/json");
+    assert_eq!(generated.status(), 201);
+    let generated: Value = generated.into_json().unwrap();
+    let draft = generated["location"].as_str().unwrap();
+    assert!(!app.get(&optional).contains("id='generated-lessons'"));
+    let preview = app.get(draft);
+    assert!(preview.contains("Save lesson"));
+    let lesson = app.redirect(draft, &[]);
+    let saved = app.get(&lesson);
+    for page in [preview, saved] {
+        assert!(page.contains("<code>collect()</code>"));
+        assert!(page.contains("<pre><code>let items: Vec&lt;u32&gt; = values.collect();</code></pre>"));
+        assert!(page.contains("<pre><code>cargo run</code></pre>"));
+        assert!(page.contains("&lt;script&gt;unsafe&lt;/script&gt;"));
+        assert!(!page.contains("<script>unsafe</script>"));
+        assert!(!page.contains("```"));
+    }
+    for url in [&owner, &optional] {
+        let page = app.get(url);
+        let section = page.split_once("id='generated-lessons'").unwrap().1;
+        assert!(section.split("</section>").next().unwrap().contains(&lesson));
+    }
 }

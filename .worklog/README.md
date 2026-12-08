@@ -119,7 +119,7 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 
 - **Context** Some learners want niche skills beyond the authored to-do API path.
 - **Options considered** Catalog-only skill additions or a prepared catalog plus tutor-generated custom packets.
-- **Choice** Offer a prepared catalog in either mode and custom packet generation when the tutor is online. Save accepted packets with local setup instructions, graded questions, and persistent progress. Keep extra skills separate from the core path.
+- **Choice** Offer a prepared catalog in either mode and custom packet generation when the tutor is online. Show the preview on success and clear stale errors on retry. Format saved and previewed code as code blocks, and list saved packets under Generated lessons with persistent progress.
 - **Why** Learners can explore a specific interest and resume it offline without expanding the required curriculum for everyone.
 - **Agent role** The builder asked for complete packets for custom skills online and a prefilled set offline.
 - **Commits** `2c6e07e`.

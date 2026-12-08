@@ -1,9 +1,9 @@
 use super::course::{depth, Lesson, Level, Material, Question};
-use super::{escape, field, page, profile, provider, redirect, tutor_button, tutor_online, Result};
+use super::{escape, field, header, page, profile, provider, redirect, tutor_button, tutor_online, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use tiny_http::ResponseBox;
+use tiny_http::{Response, ResponseBox};
 
 #[derive(Deserialize, Serialize)]
 struct Packet {
@@ -107,9 +107,8 @@ pub fn index(
         <section class='panel narrow'><h2>Generate a lesson</h2>",
         profile::Nav::Practice.render(id)
     );
-    if !feedback.is_empty() {
-        content.push_str(&format!("<p class='notice'>{}</p>", escape(feedback)));
-    }
+    let hidden = if feedback.is_empty() { " hidden" } else { "" };
+    content.push_str(&format!("<p class='notice' data-generator-error role='alert'{hidden}>{}</p>", escape(feedback)));
     if tutor_online(db, id)? {
         let mut levels = String::new();
         for choice in Level::ALL {
@@ -120,14 +119,16 @@ pub fn index(
                 choice.label()
             ));
         }
-        content.push_str(&format!("<form method='post' data-tutor-request>
+        content.push_str(&format!("<form method='post' action='/profiles/{id}/optional' data-generate-lesson>
             <label for='topic'>Rust topic</label><input id='topic' name='topic' value='{}' maxlength='100' required>
             <label for='level'>Level</label><select id='level' name='level'>{levels}</select>
             {}</form>", escape(topic), tutor_button("Generate lesson", "")));
     } else {
         content.push_str("<p>Switch the tutor online from any lesson to generate a packet.</p>");
     }
-    content.push_str(&format!("</section><section class='group'><h2>Lessons by subject</h2>
+    content.push_str("</section>");
+    content.push_str(&saved_section(db, id)?);
+    content.push_str(&format!("<section class='group'><h2>Lessons by subject</h2>
         <p>Add a skill to your roadmap from <a href='/profiles/{id}/gaps#optional-skills'>Profile and gaps</a>.</p>"));
     for (subject, slugs) in depth::TRACKS {
         let cards = prepared_cards(db, id, slugs)?;
@@ -138,28 +139,27 @@ pub fn index(
     Ok(page(200, "Optional practice", content))
 }
 
-pub fn generate(db: &Connection, id: i64, form: &[(String, String)]) -> Result<ResponseBox> {
+pub fn generate(db: &Connection, id: i64, form: &[(String, String)], wants_json: bool) -> Result<ResponseBox> {
     let topic = field(form, "topic").trim();
     let requested_level = field(form, "level");
     let level = Level::ALL
         .into_iter()
         .find(|level| level.value() == requested_level);
-    if level.is_none() && !requested_level.is_empty() {
-        return index(
-            db,
-            id,
-            topic,
-            Level::Basic,
-            "Choose Basic, Advanced, or Expert.",
-        );
-    }
+    let invalid_level = level.is_none() && !requested_level.is_empty();
     let level = level.unwrap_or_default();
+    let failure = |status, message| {
+        if wants_json {
+            Ok(generator_response(status, json!({ "error": message })))
+        } else {
+            index(db, id, topic, level, message)
+        }
+    };
+    if invalid_level {
+        return failure(422, "Choose Basic, Advanced, or Expert.");
+    }
     if topic.is_empty() || topic.chars().count() > 100 || !tutor_online(db, id)? {
-        return index(
-            db,
-            id,
-            topic,
-            level,
+        return failure(
+            422,
             "Enter a Rust topic while the tutor is online.",
         );
     }
@@ -172,7 +172,9 @@ pub fn generate(db: &Connection, id: i64, form: &[(String, String)]) -> Result<R
         }),
     )
     .and_then(|reply| {
-        let json = reply.strip_prefix("```json").and_then(|body| body.strip_suffix("```")).unwrap_or(&reply);
+        let reply = reply.trim();
+        let json = reply.strip_prefix("```json").or_else(|| reply.strip_prefix("```"))
+            .and_then(|body| body.strip_suffix("```")).unwrap_or(reply);
         let mut data = serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(json).ok()?;
         data.get("estimated_minutes")?;
         data.insert("level".into(), json!(level));
@@ -180,11 +182,8 @@ pub fn generate(db: &Connection, id: i64, form: &[(String, String)]) -> Result<R
     })
     .filter(validated);
     let Some(packet) = packet else {
-        return index(
-            db,
-            id,
-            topic,
-            level,
+        return failure(
+            502,
             "The tutor could not prepare this lesson. Retry the topic or choose a prepared skill.",
         );
     };
@@ -192,10 +191,19 @@ pub fn generate(db: &Connection, id: i64, form: &[(String, String)]) -> Result<R
         "INSERT INTO optional_packets(profile_id,packet) VALUES (?1,?2)",
         params![id, serde_json::to_string(&packet)?],
     )?;
-    Ok(redirect(&format!(
-        "/profiles/{id}/optional/{}",
-        db.last_insert_rowid()
-    )))
+    let location = format!("/profiles/{id}/optional/{}", db.last_insert_rowid());
+    Ok(if wants_json {
+        generator_response(201, json!({ "location": location }))
+    } else {
+        redirect(&location)
+    })
+}
+
+fn generator_response(status: u16, body: serde_json::Value) -> ResponseBox {
+    Response::from_string(body.to_string())
+        .with_status_code(status)
+        .with_header(header("Content-Type", "application/json; charset=utf-8"))
+        .boxed()
 }
 
 fn get(db: &Connection, id: i64, packet_id: i64, saved: bool) -> Result<Option<Packet>> {
@@ -218,8 +226,10 @@ pub fn preview(db: &Connection, id: i64, packet_id: i64) -> Result<ResponseBox> 
     };
     Ok(page(200, "Preview optional lesson", format!(
         "{}<section class='intro narrow'>
-        <p class='eyebrow'>{} · about {} min</p><h1>{}</h1><p>{}</p></section><section class='panel narrow'>{}
-        <p>Includes four offline practice questions.</p><form method='post'><button>Save lesson</button></form></section>",
+        <p class='eyebrow'>Generated lesson preview · {} · about {} min</p><h1>{}</h1><p>{}</p></section>
+        <section class='panel narrow'><form method='post' class='lesson-actions'>
+        <button>Save lesson</button><p>Includes four offline practice questions.</p></form></section>
+        <section class='panel narrow lesson-reading'><div><h2>How it works</h2>{}</div></section>",
         profile::Nav::Practice.render(id), packet.level.label(), packet.estimated_minutes, escape(&packet.title), escape(&packet.objective), packet_html(&packet))))
 }
 
@@ -243,8 +253,53 @@ fn packet_html(packet: &Packet) -> String {
     } else {
         packet.setup.clone()
     };
-    format!("<p class='packet-text'>{}</p><h3>Try it locally</h3><pre>{}</pre><p class='packet-text'>{}</p>",
-        escape(&packet.explanation), escape(&setup), escape(&packet.exercise))
+    format!("{}<h3>Try it locally</h3>{}<h3>Exercise</h3>{}",
+        packet_blocks(&packet.explanation), packet_blocks(&setup), packet_blocks(&packet.exercise))
+}
+
+fn packet_blocks(text: &str) -> String {
+    let mut html = String::new();
+    let mut prose = Vec::new();
+    let mut lines = text.lines().peekable();
+    while let Some(line) = lines.next() {
+        if line.trim_start().starts_with("```") {
+            if !prose.is_empty() {
+                packet_paragraph(&mut html, &prose.join("\n"));
+                prose.clear();
+            }
+            let mut code = Vec::new();
+            while lines.peek().is_some_and(|line| line.trim() != "```") {
+                code.extend(lines.next());
+            }
+            lines.next();
+            html.push_str(&format!("<pre><code>{}</code></pre>", escape(&code.join("\n"))));
+        } else if line.trim().is_empty() {
+            if !prose.is_empty() {
+                packet_paragraph(&mut html, &prose.join("\n"));
+                prose.clear();
+            }
+        } else {
+            prose.push(line);
+        }
+    }
+    if !prose.is_empty() {
+        packet_paragraph(&mut html, &prose.join("\n"));
+    }
+    html
+}
+
+fn packet_paragraph(html: &mut String, mut text: &str) {
+    html.push_str("<p class='packet-text'>");
+    while let Some((before, rest)) = text.split_once('`') {
+        let Some((code, after)) = rest.split_once('`') else {
+            break;
+        };
+        html.push_str(&escape(before));
+        html.push_str(&format!("<code>{}</code>", escape(code)));
+        text = after;
+    }
+    html.push_str(&escape(text));
+    html.push_str("</p>");
 }
 
 pub fn with_lesson(
@@ -288,7 +343,7 @@ pub fn with_lesson(
     })
 }
 
-pub fn cards(db: &Connection, id: i64) -> Result<String> {
+pub fn saved_section(db: &Connection, id: i64) -> Result<String> {
     let mut statement = db.prepare(
         "SELECT id,packet FROM optional_packets WHERE profile_id=?1 AND saved=1 ORDER BY id DESC",
     )?;
@@ -316,5 +371,9 @@ pub fn cards(db: &Connection, id: i64) -> Result<String> {
             escape(&packet.objective)
         ));
     }
-    Ok(cards)
+    Ok(if cards.is_empty() {
+        cards
+    } else {
+        format!("<section id='generated-lessons' class='group'><h2>Generated lessons</h2><div class='cards'>{cards}</div></section>")
+    })
 }
