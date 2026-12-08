@@ -273,7 +273,7 @@ pub fn gaps(db: &Connection, id: i64) -> Result<ResponseBox> {
     };
     Ok(page(200, "Profile and gaps", format!("{}<section class='intro'><h1>Profile and gaps</h1>
         <p>{}</p></section>
-        <div class='profile-layout'><section class='panel'><h2>Your learning profile</h2><form method='post' data-refresh-goal>
+        <div class='paired-grid'><section class='panel'><h2>Your learning profile</h2><form method='post' data-refresh-goal>
         {}
         <p class='form-note'>Changing your goal saves your profile and refreshes its skills.</p>
         <p><strong>Starting stack</strong> {HOME_STACK}</p>
@@ -287,8 +287,9 @@ pub fn gaps(db: &Connection, id: i64) -> Result<ResponseBox> {
           <p class='form-note'><a href='#optional-skills'>Jump to optional skills</a></p>
           <section class='gap-section'><h3>Goal skills</h3><ul class='gap-list'>{gaps}</ul></section>
           {added_list}
-          <details class='gap-section optional-catalog anchor-panel' id='optional-skills'><summary>Browse optional skills</summary><ul class='gap-list'>{optional_skills_list}</ul></details>
-        </section></div>",
+        </section>
+        <details class='panel full-row optional-catalog anchor-panel' id='optional-skills'><summary>Browse optional skills</summary><ul class='gap-list'>{optional_skills_list}</ul></details>
+        </div>",
         goal(id), selected.description(), goal_field(selected), escape(&experience))))
 }
 

@@ -857,7 +857,6 @@ fn practice(
     content.push_str(&format!("<nav class='lesson-links narrow' aria-label='Lesson sections'>
         <a class='button' href='#practice'>{practice_label}</a>
         <a href='#tutor-follow-up'>Ask the tutor</a><a href='#lesson-reference'>References</a></nav>"));
-    content.push_str("<div class='lesson-layout'><div class='lesson-reading'>");
     let graph = graph::Graph::load()?;
     let states = profile::skills(db, id)?;
     let mut prerequisites = Vec::new();
@@ -891,7 +890,8 @@ fn practice(
         ));
     }
     content.push_str(&format!(
-        "<section class='panel narrow'><h2>How it works</h2>{}</section>",
+        "<div class='paired-grid'><section class='panel lesson-reading'><div>
+         <h2>How it works</h2>{}</div>",
         material.explanation
     ));
     if let Some(url) = resources::playground(lesson.slug) {
@@ -915,7 +915,7 @@ fn practice(
         (true, false) => "Tutor online",
         (false, _) => "Tutor offline",
     };
-    content.push_str(&format!("</div><section id='practice' class='panel narrow anchor-panel'>
+    content.push_str(&format!("</section><section id='practice' class='panel anchor-panel'>
         <div class='practice-bar'><p class='eyebrow'>Practice · {} of {}</p><div class='tutor-mode'><span class='status current'>{status}</span>", step + 1, material.questions.len()));
     if provider::configured() {
         let (mode, action) = if online {
@@ -1038,16 +1038,16 @@ fn practice(
         ));
     }
     content.push_str("</nav>");
-    content.push_str("</section></div><div class='lesson-support'>");
+    content.push_str("</section></div><div class='lesson-support paired-grid'>");
     content.push_str(&follow_up::panel(db, id, lesson.slug, step, &round)?);
+    content.push_str(&resources::panel(id, lesson.slug, material.reading));
+    content.push_str("</div>");
     if let Some((subject, slugs)) = course::depth::TRACKS
         .iter()
         .find(|(_, slugs)| slugs.contains(&lesson.slug) && slugs.len() == 3)
     {
-        content.push_str(&format!("<p class='narrow'><a href='/profiles/{id}/optional#subject-{}'>Explore more lessons on {subject}</a></p>", slugs[0]));
+        content.push_str(&format!("<p class='lesson-related'><a href='/profiles/{id}/optional#subject-{}'>Explore more lessons on {subject}</a></p>", slugs[0]));
     }
-    content.push_str(&resources::panel(id, lesson.slug, material.reading));
-    content.push_str("</div>");
     Ok(page(200, lesson.title, content))
 }
 
