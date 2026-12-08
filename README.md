@@ -50,7 +50,9 @@ The HTTP regression tests launch isolated app instances with temporary SQLite da
 
 ### Product roadmap
 
-Add a starting-stack picker as more languages are supported. Give each new starting stack its own skill carryovers, lesson comparisons, and tutor context. Add authentication before offering shared hosted profiles.
+- Let learners ask the tutor to suggest initial skill ratings from their saved experience. Explain each suggestion and let learners edit or confirm it before saving. Keep carryover checks as the way to verify prior knowledge.
+- Add a starting-stack picker as more languages are supported. Give each new stack its own skill carryovers, lesson comparisons, and tutor context.
+- Add authentication before offering shared hosted profiles.
 
 ## Proxify hackathon brief
 
