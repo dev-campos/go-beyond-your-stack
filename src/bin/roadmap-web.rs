@@ -854,16 +854,6 @@ fn practice(
     let completed = previous.iter().any(|attempt| attempt.passed);
     let last_step = last_question(&previous, material.questions.len());
     let step = requested.unwrap_or(last_step).min(last_step);
-    let practice_label = if completed {
-        "Review practice"
-    } else if previous.is_empty() {
-        "Start practice"
-    } else {
-        "Resume practice"
-    };
-    content.push_str(&format!("<nav class='lesson-links narrow' aria-label='Lesson sections'>
-        <a href='#practice'>{practice_label}</a>
-        <a href='#tutor-follow-up'>Ask the tutor</a><a href='#lesson-reference'>References</a></nav>"));
     let graph = graph::Graph::load()?;
     let states = profile::skills(db, id)?;
     let mut prerequisites = Vec::new();

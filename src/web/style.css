@@ -53,7 +53,7 @@ h3 { font-size: 1.08rem; line-height: 1.3; letter-spacing: -.016em; }
 .narrow { max-width: 760px; }
 .profile-navigation { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-bottom: var(--grid-gap); }
 .profile { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
-.profile a, .profile-switch, .lesson-links a {
+.profile a, .profile-switch {
     display: inline-flex;
     align-items: center;
     min-height: 38px;
@@ -64,7 +64,7 @@ h3 { font-size: 1.08rem; line-height: 1.3; letter-spacing: -.016em; }
     text-decoration: none;
     border-radius: 7px;
 }
-.profile a[aria-current], .lesson-links a[aria-current] { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 -2px var(--primary); }
+.profile a[aria-current] { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 -2px var(--primary); }
 .roadmap-hero .eyebrow { overflow-wrap: anywhere; }
 .roadmap-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 270px); align-items: end; gap: 24px; padding: clamp(22px, 4vw, 42px); border: 1px solid var(--line); border-radius: 20px; background: radial-gradient(ellipse at top right, var(--accent-soft), transparent 62%), var(--panel); }
 .roadmap-hero h1 { font-size: clamp(2.16rem, 4.7vw, 3.65rem); }
@@ -137,22 +137,9 @@ pre { background: var(--code); color: var(--code-ink); border: 1px solid var(--l
 .answer-reference { margin-top: 12px; }
 summary { cursor: pointer; font-weight: 675; }
 .answer-reference p:first-of-type { margin-top: 6px; }
-.question-nav, .lesson-links, .lesson-actions { display: flex; gap: 8px 14px; align-items: center; flex-wrap: wrap; }
+.question-nav, .lesson-actions { display: flex; gap: 8px 14px; align-items: center; flex-wrap: wrap; }
 .question-nav { margin-top: 16px; }
 .question-nav:empty { display: none; }
-.lesson-links {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    width: fit-content;
-    max-width: 100%;
-    gap: 4px;
-    margin-block: 12px 20px;
-    padding: 4px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-}
 .lesson-reading { display: flex; flex-direction: column; gap: var(--grid-gap); }
 .lesson-reading .lesson-actions { margin-top: auto; padding-top: 13px; border-top: 1px solid var(--line); }
 .lesson-support, .lesson-related { margin-top: var(--grid-gap); }
@@ -162,7 +149,7 @@ summary { cursor: pointer; font-weight: 675; }
 .practice-bar .eyebrow { margin: 0; }
 .tutor-mode { font-size: .8rem; color: var(--muted); }
 .prompt { font-weight: 680; }
-.anchor-panel { scroll-margin-top: var(--lesson-anchor-offset, 64px); }
+.anchor-panel { scroll-margin-top: 16px; }
 .reference-list { padding-left: 22px; }
 .reference-list li + li { margin-top: 12px; }
 .reference-list p { margin: 2px 0 0; color: var(--muted); }
@@ -195,7 +182,7 @@ dd { margin: 0 0 12px; }
     .brand:hover, summary:hover { color: var(--accent); }
     .card:hover { border-color: var(--focus); box-shadow: var(--shadow); }
     button:where(:not(:disabled)):hover, .button:hover { background: var(--primary-hover); }
-    .profile a:not([aria-current]):hover, .profile-switch:hover, .lesson-links a:not([aria-current]):hover,
+    .profile a:not([aria-current]):hover, .profile-switch:hover,
     .profiles a:hover, .choice:hover, .mode-toggle:where(:not(:disabled)):hover, .button.secondary:hover {
         background: var(--accent-soft);
         color: var(--accent);

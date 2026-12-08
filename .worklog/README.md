@@ -196,4 +196,4 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 - **Choice** Rate skills required by the current goal and any skills the learner adds. Refresh the list on a goal change and keep ratings across removals and re-adds. See the `Decision: D22` trailer.
 
 ### D23. Make learning actions easier to find
-- **Choice** Offer system, light, and dark themes. Use a shared responsive grid and show the current section in the learning navigation. Keep the lesson links visible and highlight practice, tutor chat, or references based on scroll position and direct links. See the `Decision: D23` trailer.
+- **Choice** Offer system, light, and dark themes. Use a shared responsive grid and show the current section in the learning navigation. The compact lesson layout places practice, tutor chat, and references directly on the page and supports direct links. See the `Decision: D23` trailer.
