@@ -1,31 +1,86 @@
-# Go beyond your stack  
+# Rust Roadmap
+
+Rust Roadmap is a local browser app built in Rust for TypeScript and Node.js developers learning Rust. Choose fundamentals, a command-line tool, or a to-do API as your goal. The app uses the skill graph to identify gaps and build a path of short lessons you can resume.
+
+## Run locally
+
+Install Rust and Cargo. On Windows with the MSVC toolchain, install Visual Studio Build Tools with the **Desktop development with C++** workload to compile bundled SQLite. From the repository root, run:
+
+```text
+cargo run
+```
+
+Open <http://127.0.0.1:3000> and create a named profile. The app listens on the loopback interface and creates `.roadmap.sqlite3` for local profiles and progress. Use `ROADMAP_PORT` and `ROADMAP_DB` in your environment or local `.env` to override those defaults. You can switch between local profiles from the navigation. These profiles share one local app instance and have no sign-in.
+
+## Use the roadmap
+
+- **Profile and gaps** lets you change goals, record experience, rate skills, and add, skip, or restore skills. Changing goals keeps your saved progress and edits. Rate a transferable skill as **Can do it independently** to open its optional carryover check.
+- **Roadmap** recommends a next lesson or an unfinished session. Prerequisites appear as advice, and you can try another lesson at any time. A passing answer completes the lesson. You can review submitted answers and restart the questions after completion.
+- **Optional practice** groups prepared lessons by subject and level. With the tutor online, enter a topic, choose Basic, Advanced, or Expert, and generate a preview. Select **Save lesson** to add it to **Generated lessons** on both Optional practice and the roadmap. Saved lessons include setup instructions, an exercise, and four questions you can answer offline.
+- **Rust reference** collects links to official Rust resources. Selected lessons also include Rust Playground examples. The [standalone Cargo project](learner/README.md) contains runnable CLI and API examples if you want to practice locally.
+
+### Exploratory CLI
+
+The exploratory CLI uses the same goal graph and saves its state separately in `.roadmap.json`.
+
+```text
+cargo run --bin rust-roadmap -- goal api
+cargo run --bin rust-roadmap -- gaps
+cargo run --bin rust-roadmap -- practice 10002 "I think assignment copies the string."
+```
+
+### Enable the learning agent
+
+The app works offline by default. To enable the tutor, copy `.env.example` to `.env` and fill in `LLM_API_KEY`, `LLM_MODEL`, and the full `LLM_CHAT_URL` for an OpenAI-compatible Chat Completions endpoint. You can also supply these as environment variables. Keep `.env` and learner data out of version control.
+
+In a lesson's **Practice** panel, toggle the tutor online or offline when a provider is configured. The online tutor grades the reasoning in written answers. If grading fails, the app saves the written answer and offers a prepared multiple-choice check for that question without using up an attempt.
+
+**Ask the tutor** accepts follow-up questions about the lesson, requests for another example, and compiler diagnostics. Past replies stay available offline, and the discussion leaves graded progress intact.
+
+Browser tutor requests send task-specific context to the configured provider. Grading sends the current exercise and your answer. Follow-ups include the viewed attempt and recent discussion. Generation sends the requested topic, level, and goal. Browser requests omit profile names and stored experience, so avoid adding private information to tutor input.
+
+### Verify the build
+
+```text
+cargo test --locked
+cargo clippy --locked --all-targets -- -D warnings
+```
+
+The HTTP regression tests launch isolated app instances with temporary SQLite databases and a mock tutor. They require neither an API key nor the live service.
+
+### Product roadmap
+
+Add a starting-stack picker as more languages are supported. Give each new starting stack its own skill carryovers, lesson comparisons, and tutor context. Add authentication before offering shared hosted profiles.
+
+## Proxify hackathon brief
 
 **Build learning paths in an unfamiliar stack**
 
-This repo contains the info to get you started with this challenge and submit your solution.
+The following brief records the challenge and submission requirements from the starter kit.
 
 Questions go to the [#hackathon-2026](https://proxify.slack.com/archives/C0CM2646JDD) channel in the network Slack.
 
-## Your distance and stacks
+### Your distance and stacks
 
 Your distance (close, medium, or far) and available stacks are on your dashboard in the Proxify Hackathons app. Pick one stack for your solution and start building with it.
 
-## In this repo
+### In this repo
 
 - **`README.md`**: the one you and your agents are reading now.
 - **`skills.json`:** the skill graph, a simplified version of Proxify's skill taxonomy.
-- **`.worklog/README.md`:** the work log template.
+- **`.worklog/README.md`:** the completed work log.
+- **`.worklog/agent-session-excerpt.md`:** selected, redacted exchanges from the build.
 - **`STACK_TIERS.md`:** the stack tiers table, showing the stacks in each distance for every home stack.
 
-Clone this repo, then copy these files into your own new repository and build there. You can't push to this one. Your first commit in your own repository comes after kick-off.
+The challenge required participants to build in their own repository, with their first project commit after kick-off.
 
-## What you need
+### What you need
 
 You need git and a coding agent signed in with your own account.
 
 **Never keep a secret.** No keys, tokens or `.env` values in your repo, your logs or the data your service stores.
 
-## The five core capabilities of your solution
+### The five core capabilities of your solution
 
 All five core capabilities must be shown working on screen in your demo.
 
@@ -39,16 +94,16 @@ All five core capabilities must be shown working on screen in your demo.
 
 Judges score every entry the same way. Your video must show the five core capabilities working. Then we score how idiomatic your code is in the stack you built in, and how well your agent feature works, including when an LLM call fails.
 
-## Extensions
+### Extensions
 
 Done with the five core capabilities? Go further with features of your own, and show each one in your video. Extensions don't add points, but if two shortlisted entries are tied, the one with more extensions wins.
 
-## Interface and running it
+### Interface and running it
 
 - Any interface works: API, command line or UI.
 - Your README explains how to run it locally.
 
-## Submission checklist
+### Submission checklist
 
 | Item | What we need |
 |---|---|
@@ -62,51 +117,14 @@ Done with the five core capabilities? Go further with features of your own, and 
 
 If your tool keeps no session logs, you can still submit your solution. The downside is that your agentic engineering practice will not be reviewed.
 
-## Where to submit
+### Where to submit
 
 Submit using the challenge page in the Proxify Hackathons app, **before Wed 9 Dec, 09:00 CET**. Results come on Mon 14 Dec, 12:00 CET.
 
-## Rules reminder
+### Rules reminder
 
 - Solo.
 - No client code or client data in your repo, your video or your examples.
 - Your first commit comes after kick-off. Public templates, generators, libraries, plugins, and skills are fine; your own earlier code isn't, unless it's a public plugin or skill you wrote that other people already use.
 - Build in one of the stacks that was assigned based on your distance tier. Solutions built in a different stack are discarded.
 - Deadline: Wed 9 Dec, 09:00 CET.
-## Run Rust Roadmap locally
-
-Rust Roadmap is a local browser app for learning Rust in short sessions. Choose a goal when you create a profile: learn Rust fundamentals, build a command-line tool, or build a to-do API. Each goal produces its own graph-derived gaps and lesson path. Each lesson supports written tutor feedback or offline multiple choice. Install Rust and Cargo, then run this command from the repository root.
-
-The first release is designed for developers coming from TypeScript and Node.js. You can record your experience and skill levels in the profile.
-
-```text
-cargo run
-```
-
-Open <http://127.0.0.1:3000>. The app creates `.roadmap.sqlite3` for local profiles and progress. Windows builds require a C compiler for the bundled SQLite library. Use the MSVC Rust toolchain with Visual Studio Build Tools and the Desktop development with C++ workload.
-
-Use **Profile and gaps** to change your goal, record experience, and add, skip, or restore skills. Changing goals keeps your completed lessons and skill edits. Return to an unfinished question from the roadmap. You can work through any goal in the browser, and the [standalone Cargo project](learner/README.md) lets you run the CLI and API examples locally.
-
-### Exploratory CLI
-
-The exploratory CLI uses the same goal graph as the browser and saves its progress in a separate local profile file.
-
-```text
-cargo run --bin rust-roadmap -- goal api
-cargo run --bin rust-roadmap -- gaps
-cargo run --bin rust-roadmap -- practice 10002 "I think assignment copies the string."
-```
-
-### Enable the learning agent
-
-Copy `.env.example` to `.env`, then set `LLM_API_KEY`, `LLM_MODEL`, and `LLM_CHAT_URL` for your provider. The tutor uses an OpenAI-compatible Chat Completions endpoint. You can also supply these settings as environment variables.
-
-The app stores profiles and progress locally. When you ask the tutor to grade an answer, it sends the exercise, answer, and starting stack to the configured provider. Follow-up questions also send the current attempt and recent discussion. Tutor calls leave out your profile name and stored experience. When grading is unavailable, the lesson preserves your written answer and switches to its prepared check. You can also switch modes manually in Practice.
-
-**Optional practice** groups prepared lessons by subject and level. With the tutor online, pick a topic and level to generate a lesson with its own duration estimate. Saving the packet makes its examples and graded questions available offline.
-
-Use **Ask the tutor** on a lesson for another example or a related question. The conversation is saved with that lesson and can be reviewed offline. Asking a follow-up does not change graded progress.
-
-### Product roadmap
-
-Add a starting-stack picker as more languages are supported. Give each new starting stack its own skill carryovers, lesson comparisons, and tutor context.

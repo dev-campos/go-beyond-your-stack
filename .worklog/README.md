@@ -12,7 +12,7 @@
 
 ## Linking decisions to Git
 
-Record each decision by the first commit that implements it. Use one `Decision: Dn` trailer per applicable decision and fill in short commit hashes as they land. Verify with `git log --grep="Decision: Dn" --oneline`. Preserve history without squashing, rebasing, or force-pushing.
+Use one `Decision: Dn` trailer per applicable decision. Find the original commit and follow-up changes with `git log --grep="Decision: Dn$" --oneline`. The entries record choices made during the build. Later decisions can supersede earlier scope, such as D18 expanding the path described in D9.
 
 ## Decisions
 
@@ -39,7 +39,7 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 
 - **Context** Completion should reflect understanding during tutor outages as well as normal use.
 - **Options considered** Self-reported completion, running learner code in the app, or tutor assessment with locally graded questions.
-- **Choice** Explain each miss. After three misses, provide a walkthrough and a fourth question. If the learner misses the fourth offline, recommend focused reading and leave the session open. Online, offer targeted coaching.
+- **Choice** Explain each miss. After three misses, provide a walkthrough and a fourth question. After the fourth miss, offer a fresh round on a later day, with a reference link for offline practice or targeted coaching when the tutor is available.
 - **Why** The learner gets useful feedback in both modes without an in-app code runner.
 - **Agent role** The builder rejected self-confirmation and specified the retry and remediation sequence.
 - **Commits** `aeb6cf5`, `d521e20`.
@@ -59,7 +59,7 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 
 - **Context** Home-stack experience may transfer, but a tool name does not establish a specific skill.
 - **Options considered** Infer from the profile, require placement before showing the roadmap, or offer optional guided placement afterward.
-- **Choice** Show the roadmap first. Start beginners with an explanation, learners with some experience with a question, and independent learners with several placement questions. Use short answers online and multiple choice offline. Mark confirmed carryovers on visible cards.
+- **Choice** Show the roadmap first. Offer an optional three-question check for transferable skills rated independent. Use written answers online and multiple choice offline. Mark confirmed carryovers on visible cards.
 - **Why** Learners can start immediately and initiate a carryover check from a relevant card when it helps.
 - **Agent role** The builder chose visible carryover cards and requested online guidance with an offline question set.
 - **Commits** `2c6e07e`.
@@ -69,7 +69,7 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 
 - **Context** The demo needs readable progress and enough space for code and tutor feedback.
 - **Options considered** CLI or browser. For the browser, node graph or grouped cards, and modals or dedicated pages.
-- **Choice** Use the browser as the only learning interface. Serve grouped roadmap cards from Rust and give placement and each lesson a dedicated page with the same conversation panel. Lead with the last unfinished session or the next recommended lesson.
+- **Choice** Use the browser for the learning experience and keep the early CLI as a prototype. Serve grouped roadmap cards from Rust. Give placement its own page and each lesson a dedicated page with practice, tutor chat, and references. Lead with an unfinished session or the next recommended lesson.
 - **Why** The roadmap stays easy to scan, while the lesson has room for code and conversation.
 - **Agent role** The agent prototyped a CLI. The builder chose a visual layer, grouped cards, and dedicated pages.
 - **Commits** `aeb6cf5`.
@@ -90,12 +90,12 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 - **Context** Learners need their conversations, attempts, and progress to survive restarts.
 - **Options considered** A local JSON file, an embedded SQLite database, or a local Postgres server.
 - **Choice** Store multiple local profiles in SQLite. Learners enter a display name to start the default roadmap and select an existing profile to return. Keep curriculum in versioned files and defer authentication.
-- **Why** SQLite can save a graded attempt and its progress update together. A local profile picker supports multiple learners without a separate database server or account setup.
+- **Why** Attempts and progress persist across restarts. The roadmap derives completion from passing attempts. The profile picker handles multiple learners on one local instance.
 - **Agent role** The builder raised Postgres, confirmed SQLite, then proposed multiple named local profiles for the prototype.
 - **Commits** `aeb6cf5`.
 - **Looking back** Verify that switching profiles keeps conversations and progress independent and that restarting restores the selected profile's checkpoint.
 
-### D9. Ship one authored path in the browser
+### D9. Start with one authored path in the browser
 
 - **Context** The build needs a complete learning experience with a browser interface, durable progress, and live and offline tutor flows.
 - **Options considered** Author both a Rust API path and a Rust CLI path, or complete one to-do API path with an editable roadmap.
@@ -109,7 +109,7 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 
 - **Context** A short core path should leave room for learners who want more practice or have questions beyond the authored lessons.
 - **Options considered** Limit the tutor to guided lessons, add generated sections to the roadmap, or let learners save follow-up topics for chat.
-- **Choice** Author six to eight core sessions. The tutor can provide optional explanations, examples, and questions. Learners can save and reopen related topics in chat.
+- **Choice** Keep the core path short. In each lesson, the tutor can explain an answer, give another example, or suggest an exercise. Learners can reopen saved conversations from that lesson.
 - **Why** Learners can deepen their understanding while the core path stays short and usable offline.
 - **Agent role** The builder confirmed the short curriculum and added the requirement for deeper practice and new topics.
 - **Commits** `ab4afa4`.
@@ -122,14 +122,14 @@ Record each decision by the first commit that implements it. Use one `Decision: 
 - **Choice** Offer a prepared catalog in either mode and custom packet generation when the tutor is online. Show the preview on success and clear stale errors on retry. Format saved and previewed code as code blocks, and list saved packets under Generated lessons with persistent progress.
 - **Why** Learners can explore a specific interest and resume it offline without expanding the required curriculum for everyone.
 - **Agent role** The builder asked for complete packets for custom skills online and a prefilled set offline.
-- **Commits** `2c6e07e`.
-- **Looking back** Verified a live generated packet and used a simulated provider to test retained topics, saved packets, and offline completion after restart.
+- **Commits** `2c6e07e`, `d9e844d`.
+- **Looking back** Verified a live packet during development. Regression tests cover errors, successful preview responses, escaping generated markup, formatted code, and repeat saves.
 
 ### D12. Map the Rust course onto the starter graph
 
 - **Context** The starter graph has reusable web skills and no Rust nodes. Several Rust topics can be learned in parallel.
 - **Options considered** Follow the starter format as a single chain, or preserve the starter graph and add course-specific prerequisite links.
-- **Choice** Extend the starter graph with eight Rust lesson skills. Use API, REST API, and JSON for transferable knowledge. Store additional prerequisite links in course metadata.
+- **Choice** Preserve the starter graph and add Rust skills in `rust-skills.json`. Use API, REST API, and JSON for transferable knowledge. Keep learning prerequisites separate from taxonomy parent links.
 - **Why** The learning path can branch after the fundamentals and keeps prior web experience visible without assuming it covers Rust-specific skills.
 - **Agent role** The builder approved the lessons. The agent inspected the starter graph and proposed the IDs and dependencies.
 - **Commits** `2c6e07e`.

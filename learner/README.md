@@ -26,7 +26,7 @@ The first command prints the task title. The second prints a usage message to st
 1. Define a `Task` struct with a `String` title. Create one in `main` and print its title.
 2. Pass a `String` to a function by value and observe what happens when you try to use the original afterward. Change the parameter to a reference and call it with `&title`.
 3. Write `validate_title` returning a `Result`, and check a normal title and a whitespace-only title.
-4. Add the optional API dependencies and try a GET handler returning an empty JSON array. Add a POST handler that validates a title, then connect both routes to one in-memory task list.
+4. Use the optional `api` feature for the HTTP example. Start with a GET handler returning an empty JSON array, add a POST handler that validates a title, then connect both routes to one in-memory task list.
 
 The worked capstone in `examples/todo_api.rs` can help when you get stuck. Run it with:
 

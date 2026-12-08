@@ -9,25 +9,27 @@ are omitted.
 
 > I think the learning paths this is what we are building:A path that fits into the 20 minutes before standup and still works after a day you missed.
 
-The agent updated the design around one short session, a saved checkpoint, and a
-resume action. The learner could revisit a paused branch after a break.
+The 20-minute target shaped the core lessons. Each lesson shows an estimate,
+and longer electives have their own estimates. A learner can leave a lesson,
+try another branch, and return to the saved checkpoint.
 
 ## Offline assessment
 
 > Either the LLM confirms they did or if the LLM isn't available they have to answer a question if they don't get that right they are given another in the same subject just with a few changes, this way we can keep a few on the same subject as a completion gate
 
 The builder then set the retry and remediation sequence. The browser
-implementation keeps the graded answer with its original question, gives a
-walkthrough before the final offline retry, and keeps a failed provider request
-from consuming an attempt.
+implementation keeps graded answers with their questions and offers a
+walkthrough after three misses. A failed provider request preserves the written
+answer and opens a locally graded check for the same question without using
+an attempt.
 
 ## Local profiles
 
 > why not for the v0 we just allow a user to type their name and be given their track, that way we allow multiple users from the start, we just add to the roadmap of future expansions adding auth
 
-The agent moved from a single local profile to multiple SQLite profiles keyed by
-internal identifiers. A smoke test checked that one profile's carryovers and
-optional lessons stay independent of another profile.
+The browser app stores multiple named profiles in one local SQLite database.
+The profile switcher has no sign-in. An HTTP regression test verifies that a
+generated lesson can only be saved through its owning profile.
 
 ## Semantic grading
 
@@ -44,14 +46,25 @@ to recheck a saved answer.
 
 The builder identified that the profile needed a selectable goal. The agent
 added fundamentals, a command-line tool, and a to-do API. Each resolves its
-own requirements in the skill graph. Switching goals keeps shared progress.
+own requirements in the skill graph. Switching goals refreshes the skills
+shown for rating while keeping saved ratings, edits, and lesson progress.
 
-## Final review
+## Review and regression tests
 
 > use all pieces of the cluster that you can not just references
 
-The agent adapted the review workflow to a local Rust and SQLite project.
-Browser regression tests reproduced input loss, missing tutor context, and
-a failed repeat save. A separate pass over the fixes caught a follow-up
-opened before a lesson restart that could be sent with the wrong question.
-The final tests cover the original question and attempt.
+The agent adapted the review workflow to Rust and SQLite and followed up on
+built-in Codex review findings. HTTP regression tests cover preserving a
+written answer through a tutor outage, saving a packet twice, and using the
+original attempt when a learner submits a tutor follow-up from an older tab
+after restarting a lesson.
+
+## Generated lesson formatting
+
+> the ``` is not converting to code block is the biggest issue
+
+The builder shared an iterator example that displayed literal backticks. The
+agent used the same code-block and inline-code rendering for the preview and
+saved lesson, including existing packets. Retrying now clears the previous
+error, and a successful request opens the save preview. Saved packets appear
+under **Generated lessons** on the roadmap and Optional practice.
