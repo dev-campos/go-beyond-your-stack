@@ -862,7 +862,7 @@ fn practice(
         "Resume practice"
     };
     content.push_str(&format!("<nav class='lesson-links narrow' aria-label='Lesson sections'>
-        <a class='button' href='#practice'>{practice_label}</a>
+        <a href='#practice'>{practice_label}</a>
         <a href='#tutor-follow-up'>Ask the tutor</a><a href='#lesson-reference'>References</a></nav>"));
     let graph = graph::Graph::load()?;
     let states = profile::skills(db, id)?;
