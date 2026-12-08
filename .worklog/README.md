@@ -7,7 +7,7 @@
 | Stack | Rust |
 | Interface | Browser UI served by Rust. Exploratory CLI prototype. |
 | Coding agent | Codex, `gpt-6.2-sol`. |
-| Tutor LLM | Groq, `openai/gpt-oss-20b`. The prototype returned live ownership feedback. |
+| Tutor LLM | Groq, `openai/gpt-oss-20b`. The environment template uses Groq's Chat Completions endpoint. |
 | Extensions | Skill carryover checks, lesson tutor chat, generated offline packets, prepared electives by level, Rust references, and runnable Playground examples. |
 
 ## Linking decisions to Git

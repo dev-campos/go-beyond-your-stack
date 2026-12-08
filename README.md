@@ -31,7 +31,7 @@ cargo run --bin rust-roadmap -- practice 10002 "I think assignment copies the st
 
 ### Enable the learning agent
 
-The app works offline by default. To enable the tutor, copy `.env.example` to `.env` and fill in `LLM_API_KEY`, `LLM_MODEL`, and the full `LLM_CHAT_URL` for an OpenAI-compatible Chat Completions endpoint. You can also supply these as environment variables. Keep `.env` and learner data out of version control.
+The app works offline by default. To enable the tutor, copy `.env.example` to `.env` and fill in `LLM_API_KEY` and `LLM_MODEL`. The template sets `LLM_CHAT_URL` to Groq's Chat Completions endpoint. For another OpenAI-compatible provider, set `LLM_CHAT_URL` to its full Chat Completions endpoint. You can also supply these as environment variables. Keep `.env` and learner data out of version control.
 
 In a lesson's **Practice** panel, toggle the tutor online or offline when a provider is configured. The online tutor grades the reasoning in written answers. If grading fails, the app saves the written answer and offers a prepared multiple-choice check for that question without using up an attempt.
 
