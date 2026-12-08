@@ -182,6 +182,24 @@ fn round(page: &str) -> &str {
 }
 
 #[test]
+fn learning_navigation_marks_exactly_one_current_section() {
+    let app = App::start(None);
+    let profile = app.profile();
+    for (page, active) in [
+        ("", ""),
+        ("/gaps", "/gaps"),
+        ("/optional", "/optional"),
+        ("/reference", "/reference"),
+        ("/lessons/setup", ""),
+        ("/lessons/iterators", "/optional"),
+    ] {
+        let html = app.get(&format!("{profile}{page}"));
+        assert_eq!(html.matches("aria-current='location'").count(), 1);
+        assert!(html.contains(&format!("href='{profile}{active}' aria-current='location'")));
+    }
+}
+
+#[test]
 fn api_completion_requires_resolving_the_remaining_transferable_gaps() {
     let app = App::start(None);
     let profile = app.profile();

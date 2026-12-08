@@ -821,13 +821,20 @@ fn roadmap(db: &Connection, id: i64, name: &str) -> Result<ResponseBox> {
                  <strong>{completed_count} of {lesson_count} complete</strong>
                  <progress aria-label='Lesson progress' max='{lesson_count}' value='{completed_count}'></progress></div>")
     };
-    Ok(page(200, "Your roadmap", format!(
-        "<nav class='profile' aria-label='Roadmap'><span>{}</span><a href='/profiles/{id}/gaps'>Profile and gaps</a><a href='/profiles/{id}/reference'>Rust reference</a><a href='/profiles/{id}/optional'>Optional practice</a><a href='/profiles'>Switch profile</a></nav>
-         <section class='roadmap-hero'><div><p class='eyebrow'>{} → Rust</p><h1>{}</h1>
+    Ok(page(
+        200,
+        "Your roadmap",
+        format!(
+            "{}<section class='roadmap-hero'><div><p class='eyebrow'>{} · {} → Rust</p><h1>{}</h1>
          <p>{}</p></div>{path_progress}</section>
          {lead}{cards}",
-        escape(name), profile::HOME_STACK, goal.title(), goal.description()
-    )))
+            profile::Nav::Roadmap.render(id),
+            escape(name),
+            profile::HOME_STACK,
+            goal.title(),
+            goal.description()
+        ),
+    ))
 }
 
 fn practice(
@@ -839,8 +846,8 @@ fn practice(
     recheck_unavailable: bool,
 ) -> Result<ResponseBox> {
     let mut content = format!(
-        "<a class='back' href='/profiles/{id}'>← Back to roadmap</a>
-         <section class='intro narrow'><p class='eyebrow'>{} · {} · about {} min</p><h1>{}</h1><p>{}</p></section>",
+        "{}<section class='intro narrow'><p class='eyebrow'>{} · {} · about {} min</p><h1>{}</h1><p>{}</p></section>",
+        if lesson.group == "Optional practice" { profile::Nav::Practice } else { profile::Nav::Roadmap }.render(id),
         lesson.group, lesson.level.label(), lesson.minutes, escape(lesson.title), escape(lesson.outcome)
     );
     let previous = attempts(db, id, lesson.slug)?;

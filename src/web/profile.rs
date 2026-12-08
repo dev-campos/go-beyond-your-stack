@@ -156,8 +156,35 @@ pub fn edit(db: &Connection, id: i64, form: &[(String, String)]) -> Result<Respo
     Ok(redirect(&format!("/profiles/{id}/gaps#skill-gaps")))
 }
 
-pub fn goal(id: i64) -> String {
-    format!("<a class='back' href='/profiles/{id}'>← Back to roadmap</a>")
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Nav {
+    Roadmap,
+    Profile,
+    Practice,
+    Reference,
+}
+
+impl Nav {
+    pub fn render(self, id: i64) -> String {
+        let mut html = String::from("<div class='profile-navigation'><nav class='profile' aria-label='Learning navigation'>");
+        for (section, suffix, label) in [
+            (Self::Roadmap, "", "Roadmap"),
+            (Self::Profile, "/gaps", "Profile and gaps"),
+            (Self::Practice, "/optional", "Optional practice"),
+            (Self::Reference, "/reference", "Rust reference"),
+        ] {
+            let current = if section == self {
+                " aria-current='location'"
+            } else {
+                ""
+            };
+            html.push_str(&format!(
+                "<a href='/profiles/{id}{suffix}'{current}>{label}</a>"
+            ));
+        }
+        html.push_str("</nav><a class='profile-switch' href='/profiles'>Switch profile</a></div>");
+        html
+    }
 }
 
 fn proficiency_fields(
@@ -290,7 +317,7 @@ pub fn gaps(db: &Connection, id: i64) -> Result<ResponseBox> {
         </section>
         <details class='panel full-row optional-catalog anchor-panel' id='optional-skills'><summary>Browse optional skills</summary><ul class='gap-list'>{optional_skills_list}</ul></details>
         </div>",
-        goal(id), selected.description(), goal_field(selected), escape(&experience))))
+        Nav::Profile.render(id), selected.description(), goal_field(selected), escape(&experience))))
 }
 
 const WEB_CHECKS: [[(&str, [&str; 3]); 3]; 3] = [
@@ -409,7 +436,7 @@ pub fn placement(
             )?;
         }
     }
-    let mut content = format!("<a href='/profiles/{id}/gaps'>← Profile and gaps</a><section class='intro'><h1>Check what I know</h1><p>{}</p></section><section class='panel narrow'>", graph.name(skill));
+    let mut content = format!("{}<section class='intro'><h1>Check what I know</h1><p>{}</p></section><section class='panel narrow'>", Nav::Profile.render(id), graph.name(skill));
     if !feedback.is_empty() {
         content.push_str(&format!("<p class='notice'>{}</p>", escape(&feedback)));
     }

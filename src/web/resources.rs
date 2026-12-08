@@ -165,5 +165,5 @@ pub fn panel(id: i64, slug: &str, reading: &str) -> String {
 pub fn index(id: i64) -> Result<ResponseBox> {
     Ok(page(200, "Rust reference", format!("{}<section class='intro narrow'><h1>Rust reference</h1>
         <p>Find the Rust Book chapters, compiler errors, and API docs used in the course.</p></section>
-        <section class='panel narrow'>{}</section>", profile::goal(id), list(None))))
+        <section class='panel narrow'>{}</section>", profile::Nav::Reference.render(id), list(None))))
 }

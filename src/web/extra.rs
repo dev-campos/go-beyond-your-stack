@@ -105,7 +105,7 @@ pub fn index(
         "{}<section class='intro narrow'><h1>Optional practice</h1>
         <p>Explore a topic alongside your current Rust goal.</p></section>
         <section class='panel narrow'><h2>Generate a lesson</h2>",
-        profile::goal(id)
+        profile::Nav::Practice.render(id)
     );
     if !feedback.is_empty() {
         content.push_str(&format!("<p class='notice'>{}</p>", escape(feedback)));
@@ -217,10 +217,10 @@ pub fn preview(db: &Connection, id: i64, packet_id: i64) -> Result<ResponseBox> 
         return Ok(super::not_found());
     };
     Ok(page(200, "Preview optional lesson", format!(
-        "<a href='/profiles/{id}/optional'>← Optional practice</a><section class='intro narrow'>
+        "{}<section class='intro narrow'>
         <p class='eyebrow'>{} · about {} min</p><h1>{}</h1><p>{}</p></section><section class='panel narrow'>{}
         <p>Includes four offline practice questions.</p><form method='post'><button>Save lesson</button></form></section>",
-        packet.level.label(), packet.estimated_minutes, escape(&packet.title), escape(&packet.objective), packet_html(&packet))))
+        profile::Nav::Practice.render(id), packet.level.label(), packet.estimated_minutes, escape(&packet.title), escape(&packet.objective), packet_html(&packet))))
 }
 
 pub fn save(db: &Connection, id: i64, packet_id: i64) -> Result<ResponseBox> {
